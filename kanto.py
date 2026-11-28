@@ -1046,7 +1046,7 @@ ROUTE16_ROWS = [
     "WrgPPPggggPPPPPPPPPPPBBBBBBPPPTTTggggggggggggggP",
     "WrgPPPggggPPPPPPPPPPPTGGGGPPPPgggggggggggggggggP",
     "WrgPPPggggPPPPPPPPPPPBBBBBBGPPTTTggggggggggggggP",
-    "WrgPPPggggPPPPPkrrrrPrrrrrrPrrrrrrrrrrrrrrrrrrrr",
+    "WrgPPPggggPPPPPkrrrrPrrrrrrPrrrrrrrrrrrrrrrrggrr",
     "WrgPPPggggPPPPPkTTTTPTTTTTTPTTTTTTTTTTTTTTTTTTTT",
     "WrgPPPSPPPPPPPPkTTTTPTTTTTTPTTTTTTTTTTTTTTTTTTTT",
     "WrgPPPPPPPPPPPPkTTTTPTTTTTTPTTTTTTTTTTTTTTTTTTTT",
@@ -1906,7 +1906,7 @@ ROUTES = [
                          towns._npc("route2-guard-alder", 6, 6, "#7f9ec9", "#3f4a5a", "Guard Alder", [
                              "Guard Alder: The checkpoint - half way between Epidimy and the wood.",
                              "Guard Alder: The road walks straight through. Mind the ledges on the way down."])]),
-                     towns._landmark("route2", "route2-gate-s", "Woodland Gate", "Gate", "gatehouse", 7, 23, [
+                     towns._landmark("route2", "route2-gate-s", "Woodland Gate", "Gate", "gatehouse", 20, 0, [
                          towns._npc("route2-guard-birch", 6, 6, "#7f9ec9", "#3f4a5a", "Guard Birch", [
                              "Guard Birch: The southern gate - Mossmere Wood is through here, researcher.",
                              "Guard Birch: Wild Scimons wait in the long grass either side of the road."])])],
@@ -1915,8 +1915,8 @@ ROUTES = [
                   "hardy partner up front."]]),
     Route("route2n", "Route 2 North", 24, 26, "forest", 22, {"n": 10, "s": 17},
           rows=ROUTE2N_ROWS, start=(10, 2), sign_tiles=[(14, 12)], traveler_tiles=[(9, 7)],
-          buildings=[_gate_hut("route2n", "Forest Gate", 4, 11, [
-              "Guard Rowan: South gate of the old growth - Stonreach's quarry dust starts past the ridge.",
+          buildings=[_gate_hut("route2n", "Forest Gate", 6, 0, [
+              "Guard Rowan: North gate of the old growth - Stonreach's quarry dust starts past the ridge.",
               "Guard Rowan: Mind the ledges on the Stonreach side."],
               extra_npcs=[
                   # FireRed's Oak's-aide moment (HM05 Flash, the Route 2 gate house): the Lumen Module,
@@ -2020,7 +2020,7 @@ ROUTES = [
                                                "Bench: Unofficially I sit on the bench and watch the sea."])]),
     Route("route12", "Route 12", 24, 120, "grass", 32, {"n": 12, "s": 14},
           rows=ROUTE12_ROWS, start=(12, 2), sign_tiles=[(15, 69), (17, 13)], traveler_tiles=[(12, 92), (17, 92)],
-          buildings=[_gate_hut("route12", "Dusklight Gate", 12, 15, [
+          buildings=[_gate_hut("route12", "Dusklight Gate", 10, 1, [
               "Guard Wick: The coast road starts here - Dusklight's monuments watch you leave.",
               "Guard Wick: Wild Scimons nest along the cliffs. Rare ones. Quiet ones."])],
           signs=[_sign("Route 12", ["South: the coast road continues.", "North: Dusklight Town."]),
@@ -2046,7 +2046,7 @@ ROUTES = [
                                              "Cliff: Vespera's hedges are two days east."], battle=("sporelet", 10))]),
     Route("route15", "Route 15", 72, 20, "grass", 35, {"w": 11, "e": 14},
           rows=ROUTE15_ROWS, start=(13, 11), sign_tiles=[(41, 11)], traveler_tiles=[(40, 10)],
-          buildings=[_gate_hut("route15", "Vespera Gate", 9, 7, [
+          buildings=[_gate_hut("route15", "Vespera Gate", 5, 7, [
               "Guard Hedge: The Vespera gate - town of hedges, arches and the Safari Reserve.",
               "Guard Hedge: Whatever the hedges tell you, don't follow them. They lie for fun."])],
           signs=[_sign("Route 15", ["East: Vespera City - mind the hedges.", "West: the coast road."])],
@@ -2054,7 +2054,7 @@ ROUTES = [
               _ranger("route15-ranger-gate", ["Gate: Almost there, {name}. Vespera's arches are just past the rise."])]),
     Route("route16", "Route 16", 48, 20, "grass", 36, {"e": 13, "s": 3},
           rows=ROUTE16_ROWS, start=(45, 12), sign_tiles=[(33, 11), (6, 17)], traveler_tiles=[(14, 12)],
-          buildings=[_gate_hut("route16", "Verdance Gate", 39, 9, [
+          buildings=[_gate_hut("route16", "Verdance Gate", 44, 12, [
               "Guard Petal: The Verdance gate - the Grand Mart's glass roof shines at dusk.",
               "Guard Petal: South is the long hedge road. It's one-way fun, downhill all the way."],
               extra_npcs=[
