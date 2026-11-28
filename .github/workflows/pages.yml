@@ -24,8 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install pygbag + Pillow
-        run: pip install pygbag pillow
+      - name: Install pygbag + Pillow + numpy
+        run: pip install pygbag pillow numpy
       - name: Stage only what the game needs (no tests/tools)
         run: |
           mkdir -p stage
