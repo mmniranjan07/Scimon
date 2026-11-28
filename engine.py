@@ -281,10 +281,11 @@ class Engine:
         return self.screen
 
     def _drain_background(self):
-        """Decode a couple of queued preload assets per frame (see start_background)."""
+        """Decode a few queued preload assets per frame (see start_background).  6/frame empties the
+        654-sprite dex queue in ~1.8 s of play instead of ~5.5 s, while staying well under one frame."""
         if self._bg_steps is None:
             return
-        for _ in range(2):
+        for _ in range(6):
             try:
                 job = next(self._bg_steps)
             except StopIteration:

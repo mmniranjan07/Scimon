@@ -197,12 +197,20 @@ _DB_BANDS = {(b["area_id"], h["id"]): (b["min_level"], b["max_level"])
 DEFAULT_BAND = (2, 16)
 
 
+_habitat_grids = {}
+
+
 def habitat_grid(area):
     """Per-tile habitat ids for an outdoor area: the habitat of the zone governing each tile, or None on
     safe ground.  A zone themes its whole rectangle (the terrain around the wild Scimon), not just the
-    encounter letters -- the map renderer tints the ground after the Scimon that live there."""
+    encounter letters -- the map renderer tints the ground after the Scimon that live there.
+    Cached per area (read-only): every route bake asked for a fresh grid."""
+    grid = _habitat_grids.get(area)
+    if grid is not None or area in _habitat_grids:
+        return grid
     rows = AREA_ROWS.get(area)
     if not rows:
+        _habitat_grids[area] = None
         return None
     grid = [[None] * len(rows[0]) for _ in rows]
     for z in ENCOUNTER_ZONES.get(area, ()):
@@ -215,6 +223,7 @@ def habitat_grid(area):
                 for x in range(max(0, x0), min(len(rows[0]), x1 + 1)):
                     if grid[y][x] is None:
                         grid[y][x] = z["habitat_id"]
+    _habitat_grids[area] = grid
     return grid
 
 

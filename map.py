@@ -19,17 +19,39 @@ from routes import AREAS, CHESTS, ITEM_BALLS
 from settings import PX, TILE, VOID, W, H, hexc
 
 
+_h2 = {}
+
+
 def hash2(x, y):
-    n = math.sin(x * 127.1 + y * 311.7) * 43758.5453
-    return n - math.floor(n)
+    """Value-noise hash, memoized: the map bake calls it several times per tile (and clearing a field
+    obstacle rebakes the whole map), so a dict lookup beats recomputing the sin()."""
+    key = (x, y)
+    n = _h2.get(key)
+    if n is None:
+        n = math.sin(x * 127.1 + y * 311.7) * 43758.5453
+        n -= math.floor(n)
+        if len(_h2) > 200000:                    # bounded: a full-region bake is ~60k calls
+            _h2.clear()
+        _h2[key] = n
+    return n
 
 
 def px(surf, color, x, y, w, h, scale=PX):
     pygame.draw.rect(surf, color, (round(x * scale), round(y * scale), max(1, round(w * scale)), max(1, round(h * scale))))
 
 
+_cc = {}
+
+
 def _c(s):
-    return hexc(s) if isinstance(s, str) else s
+    """Colour token -> RGBA tuple, memoized: the route painter re-parses the same hex strings for
+    every tile it paints (tens of thousands of int(x, 16) calls per bake without the cache)."""
+    if not isinstance(s, str):
+        return s
+    v = _cc.get(s)
+    if v is None:
+        v = _cc[s] = hexc(s)
+    return v
 
 
 # --------------------------------------------------------------------------- camera

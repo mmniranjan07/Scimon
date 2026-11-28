@@ -23,9 +23,21 @@ ROAD_LIKE = set("PpD")
 GRASS_UNDER = set("GgFTBDHfLbNMOxyYSmauqrcp")      # tiles drawn over a lawn (everything except road/sand/sea/pond/wall)
 
 
+_h2 = {}
+
+
 def hash2(x, y):
-    n = math.sin(x * 127.1 + y * 311.7) * 43758.5453
-    return n - math.floor(n)
+    """Value-noise hash, memoized: the map bake calls it several times per tile (and clearing a field
+    obstacle rebakes the whole map), so a dict lookup beats recomputing the sin()."""
+    key = (x, y)
+    n = _h2.get(key)
+    if n is None:
+        n = math.sin(x * 127.1 + y * 311.7) * 43758.5453
+        n -= math.floor(n)
+        if len(_h2) > 200000:                    # bounded: a full-region bake is ~60k calls
+            _h2.clear()
+        _h2[key] = n
+    return n
 
 
 def _rel(name):
@@ -557,6 +569,20 @@ def _smoke_puff(ph):
     return p
 
 
+_water = None
+
+
+def _water_shimmer():
+    """One cached translucent highlight band blitted over a water tile (subtle sea sparkle)."""
+    global _water
+    if _water is None:
+        s = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
+        pygame.draw.ellipse(s, (230, 244, 252, 36), (7 * PX, 5 * PX, 10 * PX, 2 * PX))
+        pygame.draw.ellipse(s, (230, 244, 252, 26), (3 * PX, 12 * PX, 7 * PX, 2 * PX))
+        _water = s
+    return _water
+
+
 _tags = {}
 
 
@@ -586,13 +612,19 @@ def draw_fx(surf, cam, t, fx, focus, font_render, rows):
         cx = (px0 + pw / 2) * TILE - cam.x
         cy = (py0 + ph / 2) * TILE - cam.y + 22
         surf.blit(jet, (cx - jet.get_width() // 2, cy - jet.get_height() + 18))
-    # glowing studs set into the cobbles (the old conduit lore, now a subtle pulse)
+    # glowing studs set into the cobbles (the old conduit lore, now a subtle pulse) + living water:
+    # a slow highlight drifting over the open sea (the ponds already shimmer via their baked frames)
     c0, r0, cols, rws = cam.visible_tiles()
+    phase = int(t * 1.6) % 5
+    shimmer = _water_shimmer()
     for my in range(max(0, r0), min(len(rows), r0 + rws)):
-        for mx in range(max(0, c0), min(len(rows[0]), c0 + cols)):
-            if rows[my][mx] == "P" and (mx + my) % 2 == 0 and _at(rows, mx, my - 1) in ROAD_LIKE | set("T") or False:
-                pass
-            if fx.studs and rows[my][mx] == "P" and (mx * 3 + my * 5) % 4 == 0:
+        row = rows[my]
+        for mx in range(max(0, c0), min(len(row), c0 + cols)):
+            t_ = row[mx]
+            if t_ == "W":
+                if (mx * 7 + my * 11 + phase) % 5 == 0:
+                    surf.blit(shimmer, (mx * TILE - cam.x, my * TILE - cam.y))
+            elif fx.studs and t_ == "P" and (mx * 3 + my * 5) % 4 == 0:
                 a = int(120 + 120 * math.sin(t * 2.4 + (mx + my) * 0.8))
                 pygame.draw.rect(surf, (110, 235, 245), (mx * TILE - cam.x + 22, my * TILE - cam.y + 22, 4, 4))
                 pygame.draw.rect(surf, (210, 255, 255), (mx * TILE - cam.x + 23, my * TILE - cam.y + 23, 2, 2))
