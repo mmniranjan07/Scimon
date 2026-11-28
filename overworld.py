@@ -32,6 +32,36 @@ def _contact_shadow():
         _contact = pygame.Surface((34, 10), pygame.SRCALPHA)
         pygame.draw.ellipse(_contact, (10, 22, 18, 70), _contact.get_rect())
     return _contact
+
+
+_hop = None
+
+
+def _hop_shadow():
+    """The bigger shadow drawn while the player hops a ledge (cached, like _contact_shadow)."""
+    global _hop
+    if _hop is None:
+        _hop = pygame.Surface((34, 12), pygame.SRCALPHA)
+        pygame.draw.ellipse(_hop, (0, 0, 0, 90), _hop.get_rect())
+    return _hop
+
+
+_zone_tiles_cache = {}
+
+
+def _zone_tiles(area, w, h):
+    """F3 zone overlay, precomputed: zone-id -> tile coords (the per-frame scan used to be O(tiles x zones))."""
+    key = (getattr(area, "id", area), w, h)
+    out = _zone_tiles_cache.get(key)
+    if out is None:
+        out = {}
+        for y in range(h):
+            for x in range(w):
+                z = zone_at(area, x, y)
+                if z:
+                    out.setdefault(z["zone_id"], []).append((x, y))
+        _zone_tiles_cache[key] = out
+    return out
 from scenes import DialogueScene, EvolutionScene, LearnMoveScene
 from settings import (BIKE_MULT, ENCOUNTER_CHANCE, H, INK, POISON_STEP_PERIOD, RUN_MULT, SAFARI_BALLS, SAFARI_COST,
                       SAFARI_STEPS, TILE, VS_CHARGE_STEPS, WALK_TILES_PER_SEC, W)
@@ -766,7 +796,7 @@ class OverworldScene(Scene):
         self._fishing_step(dt)
         if eng.top is self and not eng.transitioning:
             self._move(dt)
-        self.camera.follow(self.player.pos, self.map.px_w, self.map.px_h)
+        self.camera.follow(self.player.pos, self.map.px_w, self.map.px_h, dt)
 
     def _move(self, dt):
         p, m = self.player, self.map
@@ -1102,9 +1132,7 @@ class OverworldScene(Scene):
         for c in (*self.npcs, self.player):                     # soft contact shadow grounds every sprite
             surf.blit(_contact_shadow(), (c.rect.centerx - 17 - cam.x, c.rect.bottom - 7 - cam.y))
         if self.player.lift > 0:                                # bigger shadow while hopping a ledge
-            sh = pygame.Surface((34, 12), pygame.SRCALPHA)
-            pygame.draw.ellipse(sh, (0, 0, 0, 90), sh.get_rect())
-            surf.blit(sh, (self.player.rect.centerx - 17 - cam.x, self.player.rect.bottom - 10 - cam.y))
+            surf.blit(_hop_shadow(), (self.player.rect.centerx - 17 - cam.x, self.player.rect.bottom - 10 - cam.y))
         drawn = [(c.sort_y, c.image, c.draw_pos) for c in (*self.npcs, self.player)]
         drawn += [(pr.sort_y, self._prop_image(pr), (pr.x, pr.y)) for pr in m.props]
         for _, img, (wx, wy) in sorted(drawn, key=lambda d: d[0]):
@@ -1150,11 +1178,8 @@ class OverworldScene(Scene):
                 pygame.draw.rect(surf, (80, 120, 255), pygame.Rect(c.draw_pos, c.image.get_size()).move(-cam.x, -cam.y), 1)
             z = zone_at(self.map.area, *self.player.tile) if self.map.kind == "overworld" else None
             if z:
-                for y in range(self.map.h):
-                    for x in range(self.map.w):
-                        zz = zone_at(self.map.area, x, y)
-                        if zz is z:
-                            pygame.draw.rect(surf, (255, 210, 60), cam.apply(pygame.Rect(x * TILE, y * TILE, TILE, TILE)), 1)
+                for x, y in _zone_tiles(self.map.area, self.map.w, self.map.h).get(z["zone_id"], ()):
+                    pygame.draw.rect(surf, (255, 210, 60), cam.apply(pygame.Rect(x * TILE, y * TILE, TILE, TILE)), 1)
                 text(surf, f"zone {z['zone_id']}  habitat {z['habitat_id']}  band {z['band']}",
                      (W // 2, H - 36), "display", 8, (255, 210, 60), anchor="midbottom", shadow=(0, 0, 0))
             text(surf, f"tile {self.player.tile}  fps {self.engine.clock.get_fps():.0f}", (W // 2, H - 24), "display",

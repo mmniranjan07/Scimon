@@ -5,6 +5,7 @@ Everything animated here advances with delta time (`dt`, seconds) so it behaves 
 frame rate. Nothing in this module ever blocks -- widgets are plain objects that scenes update()
 and draw() every frame."""
 import math
+from collections import OrderedDict
 
 import pygame
 
@@ -40,17 +41,20 @@ def is_click(e):
 
 
 # --------------------------------------------------------------------------- text
-_text_cache = {}
+_text_cache = OrderedDict()
 
 
 def render_text(s, kind="body", size=28, color=INK):
     key = (s, kind, size, color)
     img = _text_cache.get(key)
     if img is None:
-        if len(_text_cache) > 1500:      # bounded cache: rebuild from scratch rather than leak
-            _text_cache.clear()
         img = assets.font(kind, size).render(s, True, color)
         _text_cache[key] = img
+        if len(_text_cache) > 1500:      # bounded LRU: evict the oldest entries (a full clear used to
+            for _ in range(300):         # re-render every dynamic string in one frame -> visible hitch)
+                _text_cache.popitem(last=False)
+    else:
+        _text_cache.move_to_end(key)
     return img
 
 
@@ -141,10 +145,25 @@ def _shadow(w, h, r):
     return s
 
 
-def _blur(sub):
-    w, h = sub.get_size()
-    small = pygame.transform.smoothscale(sub, (max(1, w // 8), max(1, h // 8)))
-    return pygame.transform.smoothscale(small, (w, h))
+_blur_cache = {}
+_BLUR_MS = 90           # refresh a panel's frosted backdrop at most every ~90 ms
+_BLUR_DIV = 4           # downsample factor: coarser than the old //8 look, now affordable because the
+                        # blur is no longer recomputed every frame
+
+
+def _blur(sub, w, h):
+    """Cached frosted backdrop. Re-deriving this every frame was the single most expensive per-frame
+    op in the game (two smoothscales + convert_alpha for the dialogue box, both battle info panels and
+    every toast). The frost is low-frequency, so a ~90 ms old sample is indistinguishable."""
+    bucket = pygame.time.get_ticks() // _BLUR_MS
+    hit = _blur_cache.get((w, h))
+    if hit is None or hit[0] != bucket:
+        small = pygame.transform.smoothscale(sub, (max(1, w // _BLUR_DIV), max(1, h // _BLUR_DIV)))
+        hit = (bucket, pygame.transform.smoothscale(small, (w, h)).convert_alpha())
+        if len(_blur_cache) > 24:       # bounded: distinct panel sizes on screen at once are few
+            _blur_cache.clear()
+        _blur_cache[(w, h)] = hit
+    return hit[1]
 
 
 def panel(surf, rect, kind="panel", blur=None, shadow=True):
@@ -160,7 +179,7 @@ def panel(surf, rect, kind="panel", blur=None, shadow=True):
     if do_blur:
         clip = rect.clip(surf.get_rect())
         if clip.w > 4 and clip.h > 4:
-            bg = _blur(surf.subsurface(clip)).convert_alpha()
+            bg = _blur(surf.subsurface(clip), clip.w, clip.h).copy()
             bg.blit(_rounded_mask(w, h, r).subsurface((clip.x - rect.x, clip.y - rect.y, clip.w, clip.h)), (0, 0),
                     special_flags=pygame.BLEND_RGBA_MULT)
             surf.blit(bg, clip.topleft)
@@ -448,32 +467,45 @@ class Toast:
         surf.blit(img, img.get_rect(center=r.center))
 
 
+_dim_cache, _fade_cache = {}, {}
+
+
 def dim(surf, alpha=140):
-    s = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-    s.fill((0, 0, 0, alpha))
+    s = _dim_cache.get((surf.get_size(), alpha))
+    if s is None:
+        s = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        s.fill((0, 0, 0, alpha))
+        _dim_cache[(surf.get_size(), alpha)] = s
     surf.blit(s, (0, 0))
 
 
 def fade(surf, alpha, color=(0, 0, 0)):
     if alpha <= 0:
         return
-    s = pygame.Surface(surf.get_size())
-    s.fill(color)
+    s = _fade_cache.get((surf.get_size(), color))
+    if s is None:
+        s = pygame.Surface(surf.get_size())
+        s.fill(color)
+        _fade_cache[(surf.get_size(), color)] = s
     s.set_alpha(int(255 * min(1.0, alpha)))
     surf.blit(s, (0, 0))
 
 
+_vignette = None
+
+
 def circuit_backdrop(surf, t, base=TEAL_DARK, line=(80, 130, 125), step=32):
     """Faint scrolling circuit grid (title / starter screens)."""
+    global _vignette
     surf.fill(base)
     off = int(t * 12) % step
     for x in range(-step + off, W + step, step):
         pygame.draw.line(surf, line, (x, 0), (x, H))
     for y in range(-step + off, H + step, step):
         pygame.draw.line(surf, line, (0, y), (W, y))
-    # slow vignette
-    v = pygame.Surface((W, H), pygame.SRCALPHA)
-    pygame.draw.rect(v, (0, 0, 0, 0), (0, 0, W, H))
-    for i in range(6):
-        pygame.draw.rect(v, (0, 0, 0, 14), (i * 10, i * 10, W - i * 20, H - i * 20), 10)
-    surf.blit(v, (0, 0))
+    # slow vignette (baked once)
+    if _vignette is None:
+        _vignette = pygame.Surface((W, H), pygame.SRCALPHA)
+        for i in range(6):
+            pygame.draw.rect(_vignette, (0, 0, 0, 14), (i * 10, i * 10, W - i * 20, H - i * 20), 10)
+    surf.blit(_vignette, (0, 0))

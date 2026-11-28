@@ -431,6 +431,21 @@ class CreatureSprite:
 
 
 # --------------------------------------------------------------------------- battle sprites
+_shadow_cache = {}
+
+
+def _battle_shadow(sw, alpha):
+    """Cached contact-shadow ellipse for a battle fighter: width quantized to 2 px, alpha to 8 steps,
+    so the breathing pulse and fades cycle through a small set of pre-rendered surfaces."""
+    key = (sw, alpha)
+    s = _shadow_cache.get(key)
+    if s is None:
+        s = pygame.Surface((sw, max(6, sw // 4)), pygame.SRCALPHA)
+        pygame.draw.ellipse(s, (10, 10, 14, min(95, max(0, alpha))), s.get_rect())
+        _shadow_cache[key] = s
+    return s
+
+
 class ScimonSprite(pygame.sprite.Sprite):
     """A battle-side creature: MPW idle animation (front view) or breathing (back view), attack animation + lunge,
     hit shake + flash, send-in pop, faint fade, ground shadow.
@@ -507,18 +522,27 @@ class ScimonSprite(pygame.sprite.Sprite):
         x = self.midbottom[0] + shake - size[0] / 2
         y = self.midbottom[1] - self.hover - size[1] - h * lift + (1 - e) * 30 + (1 - self.fade) * 16
         self.rect = pygame.Rect(int(x), int(y), size[0], size[1])
-        # contact shadow, pulsing with the idle cycle
-        sw = int(w * 0.62 * (1 - 0.14 * max(0.0, idle)) * k)
-        shadow = pygame.Surface((sw, max(6, sw // 4)), pygame.SRCALPHA)
-        pygame.draw.ellipse(shadow, (10, 10, 14, int(95 * self.fade * e)), shadow.get_rect())
+        # contact shadow, pulsing with the idle cycle (cached: quantized size + alpha)
+        sw = int(w * 0.62 * (1 - 0.14 * max(0.0, idle)) * k) // 2 * 2
+        shadow = _battle_shadow(max(6, sw), int(95 * self.fade * e) // 8 * 8)
         surf.blit(shadow, shadow.get_rect(midtop=(self.midbottom[0] + shake, self.midbottom[1] - shadow.get_height() // 2)))
         alpha = 255 * self.fade * e
-        if self.flash_t > 0:                                           # anim-flash: opacity dip + brightness spike
+        flash = self.flash_t > 0
+        pulse = 0.0
+        if flash:                                                      # anim-flash: opacity dip + brightness spike
             p = 1 - self.flash_t / self.FLASH
             pulse = math.sin(p * math.pi)
             alpha *= 1 - 0.75 * pulse
-            img.fill((int(150 * pulse),) * 3 + (0,), special_flags=pygame.BLEND_RGB_ADD)
-        img.set_alpha(int(alpha))
+        if size != (w, h):
+            img = pygame.transform.scale(frame, size)
+        elif flash or alpha < 255:             # copy only when the shared base frame must not be mutated
+            img = frame.copy()
+        else:
+            img = frame
+        if flash or alpha < 255:
+            if flash:
+                img.fill((int(150 * pulse),) * 3 + (0,), special_flags=pygame.BLEND_RGB_ADD)
+            img.set_alpha(int(alpha))
         surf.blit(img, (x, y))
 
 
@@ -585,6 +609,8 @@ class ImpactBurst:
 
     COLORS = [(248, 246, 230), (240, 192, 32), (224, 72, 56)]
 
+    _part_cache = {}      # (color, alpha step) -> pre-rendered 7x7 particle surface
+
     def __init__(self):
         self.parts = []     # [x, y, vx, vy, life]
 
@@ -603,8 +629,14 @@ class ImpactBurst:
         self.parts = [p for p in self.parts if p[4] > 0]
 
     def draw(self, surf):
+        cache = self._part_cache
         for x, y, _, _, life in self.parts:
             c = self.COLORS[int(life * 11) % 3]
-            s = pygame.Surface((7, 7), pygame.SRCALPHA)
-            s.fill(c + (int(255 * max(0.0, life)),))
+            a = int(255 * max(0.0, life)) // 16 * 16
+            key = (c, a)
+            s = cache.get(key)
+            if s is None:
+                s = pygame.Surface((7, 7), pygame.SRCALPHA)
+                s.fill(c + (a,))
+                cache[key] = s
             surf.blit(s, (x - 3, y - 3))

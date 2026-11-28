@@ -654,6 +654,8 @@ try:
 except Exception:                           # never let background picking break the battle scene
     pass
 
+_platform_cache = {}                        # (w, h) -> the two soft ground-shadow ellipses, baked once
+
 
 class BattleScene(Scene):
     state_id = StateId.BATTLE
@@ -944,11 +946,14 @@ class BattleScene(Scene):
         surf.blit(assets.scaled(f"mpw/bg/bg{self.bg}.png", W, SCENE_H, smooth=True), (0, 0))
 
     def _platform(self, surf, center, wide=False):
-        """Soft ground shadow under a fighter (the MPW backgrounds have no platform art)."""
+        """Soft ground shadow under a fighter (the MPW backgrounds have no platform art). Baked once per size."""
         w, h = (330, 76) if wide else (270, 62)
-        sh = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.ellipse(sh, (20, 40, 20, 46), sh.get_rect())
-        pygame.draw.ellipse(sh, (20, 40, 20, 40), sh.get_rect().inflate(-w // 3, -h // 3))
+        sh = _platform_cache.get((w, h))
+        if sh is None:
+            sh = pygame.Surface((w, h), pygame.SRCALPHA)
+            pygame.draw.ellipse(sh, (20, 40, 20, 46), sh.get_rect())
+            pygame.draw.ellipse(sh, (20, 40, 20, 40), sh.get_rect().inflate(-w // 3, -h // 3))
+            _platform_cache[(w, h)] = sh
         surf.blit(sh, sh.get_rect(center=center))
 
     def _info_panel(self, surf, rect, mon, shown, shown_energy, enemy):

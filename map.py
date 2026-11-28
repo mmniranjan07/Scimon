@@ -44,10 +44,22 @@ class Camera:
     def __init__(self, view_w=W, view_h=H):
         self.view = pygame.Vector2(view_w, view_h)
         self.x = self.y = 0
+        self._fx = self._fy = None                # smoothed float position, eased each follow()
 
-    def follow(self, world_pos, map_px_w, map_px_h):
-        self.x = cam_clamp(world_pos[0] - self.view.x / 2 + TILE / 2, map_px_w, self.view.x)
-        self.y = cam_clamp(world_pos[1] - self.view.y / 2 + TILE / 2, map_px_h, self.view.y)
+    def follow(self, world_pos, map_px_w, map_px_h, dt=0.0):
+        """Eased follow: the camera glides toward the player (~95 % settled in 0.2 s) instead of
+        hard-locking to their rounded pixel, which read as a 1-px stutter on slow walks. `dt=0`
+        (tests, first frame) and teleports/map swaps snap instantly."""
+        tx = cam_clamp(world_pos[0] - self.view.x / 2 + TILE / 2, map_px_w, self.view.x)
+        ty = cam_clamp(world_pos[1] - self.view.y / 2 + TILE / 2, map_px_h, self.view.y)
+        if dt <= 0 or self._fx is None or abs(tx - self._fx) + abs(ty - self._fy) > TILE * 4:
+            self._fx, self._fy = float(tx), float(ty)
+        else:
+            k = 1 - math.exp(-dt * 14)
+            self._fx += (tx - self._fx) * k
+            self._fy += (ty - self._fy) * k
+        self.x = round(self._fx)
+        self.y = round(self._fy)
 
     def apply(self, rect):
         return rect.move(-self.x, -self.y)

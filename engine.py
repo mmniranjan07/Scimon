@@ -95,9 +95,12 @@ class Engine:
         if sys.platform == "emscripten":      # browser (pygbag): plain canvas, the page does the scaling
             flags = 0
         try:
-            self.screen = pygame.display.set_mode(layout.size, flags)
-        except pygame.error:
-            self.screen = pygame.display.set_mode(layout.size)
+            self.screen = pygame.display.set_mode(layout.size, flags, vsync=1)   # no tearing; kind to 144 Hz displays
+        except (TypeError, pygame.error):     # older pygame / driver without vsync: plain window
+            try:
+                self.screen = pygame.display.set_mode(layout.size, flags)
+            except pygame.error:
+                self.screen = pygame.display.set_mode(layout.size)
         self.layout = layout
         if layout.mode == "plain":
             self.canvas = self.controls = None

@@ -34,10 +34,12 @@ def _rel(name):
 
 
 def spr(name, k=PX):
-    """Native sprite scaled by `k` (x3 by default) with nearest neighbour (cached)."""
+    """Native sprite scaled by `k` (x3 by default, cached).  Integer k keeps the nearest-neighbour
+    pixels crisp; fractional k (trees at 1.25x, bushes at 0.5x) smoothscales, so scrolling never shimmers."""
     rel = _rel(name)
     img = assets.image(rel)
-    return assets.scaled(rel, max(1, int(img.get_width() * k)), max(1, int(img.get_height() * k)), smooth=False)
+    w, h = max(1, int(img.get_width() * k)), max(1, int(img.get_height() * k))
+    return assets.scaled(rel, w, h, smooth=not float(k).is_integer())
 
 
 def tile(name):
@@ -471,10 +473,13 @@ def _glow_surface(r, color):
     key = (r, color)
     g = _glow.get(key)
     if g is None:
-        g = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
-        for i in range(r, 0, -3):
-            a = int(46 * (1 - i / r) ** 1.6) + 2
-            pygame.draw.circle(g, color + (a,), (r, r), i)
+        # drawn at quarter size, then smoothscaled up: a smooth radial falloff instead of ~46 banded rings
+        q = max(2, r // 4)
+        small = pygame.Surface((q * 2, q * 2), pygame.SRCALPHA)
+        for i in range(q, 0, -1):
+            a = int(48 * (1 - i / q) ** 1.6) + 2
+            pygame.draw.circle(small, color + (a,), (q, q), i)
+        g = pygame.transform.smoothscale(small, (r * 2, r * 2))
         _glow[key] = g
     return g
 
@@ -536,6 +541,38 @@ def draw_beacon(surf, cam, t, fx):
         surf.blit(g, (bx - 34, by - 34))
 
 
+_smoke_puffs = {}
+
+
+def _smoke_puff(ph):
+    """One pre-rendered smoke puff: `ph` is the puff's 0..1 life (it rises, grows and fades)."""
+    i = min(15, int(ph * 16))
+    p = _smoke_puffs.get(i)
+    if p is None:
+        f = i / 16.0
+        r = int(5 + f * 8)
+        p = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+        pygame.draw.circle(p, (235, 238, 240, int(150 * (1 - f))), (r, r), r)
+        _smoke_puffs[i] = p
+    return p
+
+
+_tags = {}
+
+
+def _name_tag(text_img):
+    """Cached name-tag plate (rounded box + border + text); only the alpha changes per frame."""
+    tag = _tags.get(text_img)
+    if tag is None:
+        w, h = text_img.get_width() + 18, 22
+        tag = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.rect(tag, (60, 40, 28, 235), tag.get_rect(), border_radius=5)
+        pygame.draw.rect(tag, (230, 196, 120, 255), tag.get_rect().inflate(-4, -4), 1, border_radius=3)
+        tag.blit(text_img, text_img.get_rect(center=(w // 2, h // 2)))
+        _tags[text_img] = tag
+    return tag
+
+
 def draw_fx(surf, cam, t, fx, focus, font_render, rows):
     vw, vh = int(cam.view.x), int(cam.view.y)
     # pond
@@ -573,18 +610,16 @@ def draw_fx(surf, cam, t, fx, focus, font_render, rows):
             g = _glow_surface(r, color)
             g.set_alpha(int(150 + 60 * math.sin(t * 2.6 + gx * 0.013 + gy * 0.007)))
             surf.blit(g, (sx - r, sy - r))
-    # chimney smoke
+    # chimney smoke (puffs are pre-rendered: one cached surface per 1/16 life step)
     for i, (sx0, sy0) in enumerate(fx.smoke):
         for k in range(4):
             ph = (t * 0.45 + i * 0.37 + k / 4) % 1.0
             x = sx0 + math.sin(ph * 5 + k) * 6 + ph * 14 - cam.x
             y = sy0 - ph * 70 - cam.y
-            r = int(5 + ph * 8)
-            a = int(150 * (1 - ph))
-            puff = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
-            pygame.draw.circle(puff, (235, 238, 240, a), (r, r), r)
+            puff = _smoke_puff(ph)
+            r = puff.get_width() // 2
             surf.blit(puff, (x - r, y - r))
-    # name tags: fade in as the player gets close to a building
+    # name tags: fade in as the player gets close to a building (tag plates are cached per text)
     fx_, fy_ = focus
     for i, b in enumerate(fx.buildings):
         r = fx.rects[b.id]
@@ -593,12 +628,8 @@ def draw_fx(surf, cam, t, fx, focus, font_render, rows):
             continue
         alpha = int(255 * max(0.0, min(1.0, (330 - d) / 110)))
         img = font_render(b.sign if b.kind != "house" else ("Home" if b.id == "player-house" else b.sign))
-        w, h = img.get_width() + 18, 22
-        tag = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.rect(tag, (60, 40, 28, 235), tag.get_rect(), border_radius=5)
-        pygame.draw.rect(tag, (230, 196, 120, 255), tag.get_rect().inflate(-4, -4), 1, border_radius=3)
-        tag.blit(img, img.get_rect(center=(w // 2, h // 2)))
+        tag = _name_tag(img)
         tag.set_alpha(alpha)
         cx = r.centerx - cam.x
         by = r.bottom - cam.y + 6
-        surf.blit(tag, (cx - w // 2, by))
+        surf.blit(tag, (cx - tag.get_width() // 2, by))
