@@ -13,6 +13,7 @@ from collections import deque
 import worldmap as wm
 from worldmap import Building, Interior, PALETTES, ROOM_ROWS, _npc, _trainer, open_backs, trim_footprints
 import towns
+from cave_maps import CAVES as FRLG_CAVES
 
 # MPW look code without importing pygame (the formula behind sprites.make_look)
 def _look(sheet, skin, hair, cloth):
@@ -220,6 +221,39 @@ def _gate_cells(w, h, side, center):
     return [(w - 1, center), (w - 1, center + 1)]
 
 
+def _open_gate(area_id, side, center):
+    """Carve a two-tile border gate into an existing hand-drawn area (a new cave mouth)."""
+    a = AREAS[area_id]
+    g = [list(row) for row in a.rows]
+    cells = _gate_cells(a.w, a.h, side, center)
+    reserved = {a.start, *a.signs.keys(), *((n["x"], n["y"]) for n in a.npcs), *cells}
+    if getattr(a, "chest", None):
+        reserved.add(a.chest)
+    for x, y in cells:
+        if g[y][x] in "PIR":
+            continue
+        q, prev, goal = deque([(x, y)]), {(x, y): None}, None
+        while q and goal is None:
+            c = q.popleft()
+            if c != (x, y) and g[c[1]][c[0]] in "PIRg":
+                goal = c
+                break
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (c[0] + dx, c[1] + dy)
+                if (0 <= n[0] < a.w and 0 <= n[1] < a.h and n not in prev and n not in reserved):
+                    prev[n] = c
+                    q.append(n)
+        if goal:
+            c = goal
+            while prev[c] is not None:
+                if c not in reserved:
+                    g[c[1]][c[0]] = "P"
+                c = prev[c]
+        g[y][x] = "P"
+    a.rows = ["".join(r) for r in g]
+    a.gates[side] = cells
+
+
 def _carve(g, w, h, a, b, rng, plank=False):
     """Carve a 2-wide road from gate tile `a` to gate tile `b` (an L with a random elbow); returns the road tiles in order."""
     (x0, y0), (x1, y1) = a, b
@@ -323,10 +357,12 @@ def _sign(name, dirs):
 
 
 # --------------------------------------------------------------------------- the routes
-def _gate_hut(rid, name, fx, fy, lines):
-    """A route guard hut (FRLG's gate houses): enterable, a guard inside, planted beside the road."""
+def _gate_hut(rid, name, fx, fy, lines, extra_npcs=()):
+    """A route guard hut (FRLG's gate houses): enterable, a guard inside, planted beside the road.
+    `extra_npcs` adds more staff inside (FRLG's gate houses hand out HMs: Oak's aide's Flash in the
+    Route 2 gate, the Fly girl in the Route 16 gate)."""
     return towns._landmark(rid, f"{rid}-gate", name, "Gate", "gatehouse", fx, fy,
-                           [towns._gate_guard(f"{rid}-guard", lines)])
+                           [towns._gate_guard(f"{rid}-guard", lines)] + list(extra_npcs))
 
 
 def _daycare(rid, fx, fy):
@@ -1277,11 +1313,11 @@ ROUTE20_ROWS = [
     "WWWWWWWWWWWWWWWWWWWWWsssssWWWWWWWWWWWWWWWsssWWWWWWWWWWWsrrrrrrrrrssssrrrrrrrssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWsssWWWWWWWWW",
     "PPPWWWWWWWWWWWWWWWWWWsssWWWWWWWWWWWWWWWWWssssWWWWWWWWWWssrrrPrrrSsssrrrrrrrrrsWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWsssWWWWWWPPP",
     "PssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssP",
-    "PPPWWWWWWWWWWWWWWPWWWWWWWWWWWWWWPWWWWWWWWWWssWWWWWWWWWWWsssssssssssrrrrrrrrrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPPP",
+    "PPPWWWWWWWWWWWWWW&WWWWWWWWWWWWWW&WWWWWWWWWWssWWWWWWWWWWWsssssssssssrrrrrrrrrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPPP",
     "WWWWWWWWWWWWWWWWWPWWWWWWWWWWWWWWPWWWWWWWWWWWWWWWWWWWWWWWsssssssWWWPrrrrrrrrrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-    "WWWWWWWWWWWWWWWWWPWWWWWWWWWWWWWWsWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPrrrrrrrrrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWPWWWWWWWWWWWWWW*WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPrrrrrrrrrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
     "WWWWWWWWWWWWWWWWWsWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPsrrrrrrrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-    "WWWWWWWWWWWWWWWWssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPSrrrPrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWW*sWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPSrrrPrrrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWPsssssssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWssssWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
@@ -1881,7 +1917,19 @@ ROUTES = [
           rows=ROUTE2N_ROWS, start=(10, 2), sign_tiles=[(14, 12)], traveler_tiles=[(9, 7)],
           buildings=[_gate_hut("route2n", "Forest Gate", 4, 11, [
               "Guard Rowan: South gate of the old growth - Stonreach's quarry dust starts past the ridge.",
-              "Guard Rowan: Mind the ledges on the Stonreach side."]),
+              "Guard Rowan: Mind the ledges on the Stonreach side."],
+              extra_npcs=[
+                  # FireRed's Oak's-aide moment (HM05 Flash, the Route 2 gate house): the Lumen Module,
+                  # once the dex holds ten entries AND the Undercutter is held (the S.S. Anne -> Diglett's
+                  # Cave backtrack, made deterministic -- FireRed's exact walkthrough order)
+                  towns._npc("route2n-aide", 4, 6, "#c9c4d6", "#8a7ab0", "Aide Liana", [
+                      "Liana: Prof. Venn sent me here to survey the treeline, {name}.",
+                      "Liana: The gate lamp array is calibrated - I just need the right moment to hand it over."],
+                      gives="abl_lumen", gate=("dex:10", "item:abl_undercutter"),
+                      gift_line="Liana: Ten distinct entries AND the survey cutter? The moment is now. "
+                                "Take the Lumen Module - your Scanner's lamp array, calibrated.",
+                      gate_hint="Liana: The lamp array needs ten distinct dex entries - and it only runs off "
+                                "the Undercutter's power cell. The harbour town's captain holds those.")]),
                      towns._landmark("route2n", "route2-house", "Route 2 House", "House", "gatehouse", 15, 20, [
                          towns._npc("route2-warden", 6, 6, "#a98150", "#5a4630", "Warden Fir", [
                              "Warden Fir: This house watches the treeline - mine, now.",
@@ -2008,7 +2056,17 @@ ROUTES = [
           rows=ROUTE16_ROWS, start=(45, 12), sign_tiles=[(33, 11), (6, 17)], traveler_tiles=[(14, 12)],
           buildings=[_gate_hut("route16", "Verdance Gate", 39, 9, [
               "Guard Petal: The Verdance gate - the Grand Mart's glass roof shines at dusk.",
-              "Guard Petal: South is the long hedge road. It's one-way fun, downhill all the way."])],
+              "Guard Petal: South is the long hedge road. It's one-way fun, downhill all the way."],
+              extra_npcs=[
+                  # FireRed's Fly girl (HM02, the Route 16 gate building, post-Rainbow badge)
+                  towns._npc("route16-fly", 4, 6, "#e8a0b0", "#6a3a4a", "Attendant Skye", [
+                      "Skye: Welcome to the Verdance gate, {name}. The hedge roads are one-way south -",
+                      "Skye: - so most researchers earn their wings here. Fast-travel, I mean."],
+                      gives="abl_aerolift", gate="stamps:5",
+                      gift_line="Skye: Five stamps! Sylva's Rainbow is the wings badge, as far as I'm "
+                                "concerned. Take the Aerolift Module - the sky is yours now.",
+                      gate_hint="Skye: The Aerolift Module only attunes to a trainer with five stamps. "
+                                "The Rainbow ring in Verdance is the fifth.")])],
           signs=[_sign("Route 16", ["East: Verdance City.", "South: the hedge roads wind south toward Vespera."]),
                  _sign("Route 16", ["Southbound traffic only past this point. The hedges insist."])],
           travelers=[
@@ -2039,7 +2097,7 @@ ROUTES = [
               _sailor("route19-sailor-tide", ["Tide: The boards creak but they hold. Mostly.",
                                               "Tide: Seaglass Isles sparkle at noon. Worth the walk, {name}."])]),
     Route("route20", "Route 20", 120, 20, "sea", 40, {"w": 9, "e": 9},
-          rows=ROUTE20_ROWS, start=(3, 9), sign_tiles=[(64, 8), (68, 14)], traveler_tiles=[(30, 9), (70, 9)],
+          rows=ROUTE20_ROWS, start=(3, 9), sign_tiles=[(64, 8), (68, 14)], traveler_tiles=[(30, 9), (70, 9), (60, 8)],
           signs=[_sign("Route 20", ["East: Seaglass Isles.", "West: Cinderfall Island - the piers are warm."]),
                  _sign("Route 20", ["The Seafoam crossing - the caves mark the middle of the channel."])],
           travelers=[
@@ -2049,7 +2107,18 @@ ROUTES = [
                                                "Brine: Shallow tackle snaps at the first big pull."],
                       gives="deep_rod",
                       gift_line="Brine: The Deep Rod - my spare. Cast off the sand, {name}, and hold "
-                                "tight. The open sea pulls back.")]),
+                                "tight. The open sea pulls back."),
+              # FireRed's Kindle Road old man (HM06 Rock Smash, postgame): the crater keeper, in his
+              # rock nook on the volcanic shore
+              _hiker("route20-crater-keeper", ["Keeper Lann: This crater's mine - the cinder rocks sing "
+                                               "when the tide comes in.",
+                                               "Lann: Cracking them open takes a Geologic partner and "
+                                               "eight stamps of trust. Got both, {name}?"],
+                     gives="abl_shatterer", gate="stamps:8",
+                     gift_line="Lann: Eight stamps - the whole league knows your name. Take the Shatterer "
+                               "Module: one Geologic swing and those cinder rocks are gravel.",
+                     gate_hint="Lann: The Shatterer Module only tunes to an eight-stamp trainer. Finish "
+                               "the league run first - the crater isn't going anywhere.")]),
     Route("route21", "Route 21", 24, 100, "sea", 41, {"n": 6, "s": 12},
           rows=ROUTE21_ROWS, start=(6, 2), sign_tiles=[(13, 1)], traveler_tiles=[(12, 40)],
           signs=[_sign("Route 21", ["South: Cinderfall Island.", "North: Riven Town - home of the Astrion Lab.",
@@ -2147,6 +2216,15 @@ PLACES = [
                                                "Comber: The green pieces are the luckiest, {name}."])]),
 ]
 
+# --------------------------------------------------------------------------- the FRLG cave floors
+def _cave_route(area_id, meta, seed):
+    ends = {side: meta["gates"][side] for side in meta["sides"]}
+    return Route(area_id, meta["name"], meta["w"], meta["h"], meta["theme"], seed, ends,
+                 rows=meta["rows"], start=meta["start"])
+
+
+PLACES += [_cave_route(area_id, meta, 2100 + i) for i, (area_id, meta) in enumerate(FRLG_CAVES.items())]
+
 AREAS = {a.id: a for a in ROUTES + PLACES}
 
 # --------------------------------------------------------------------------- the link graph
@@ -2192,7 +2270,9 @@ EDGES = [
     (("route2n", "n"), ("stonreach", "s")),
     (("stonreach", "e"), ("route3", "w")),
     (("route3", "n"), ("mt_crescent", "w")),
-    (("mt_crescent", "e"), ("route4", "w")),
+    (("mt_crescent", "e"), ("mt_crescent_b1f", "w")),
+    (("mt_crescent_b1f", "e"), ("mt_crescent_b2f", "w")),
+    (("mt_crescent_b2f", "e"), ("route4", "w")),
     (("route4", "e"), ("tidebrook", "w")),
     (("tidebrook", "s"), ("route5", "n")),
     (("route5", "s"), ("aurum", "n")),
@@ -2204,7 +2284,8 @@ EDGES = [
     (("route8", "e"), ("dusklight", "w")),
     (("tidebrook", "e"), ("route9", "w")),
     (("route9", "e"), ("hollowgate", "w")),
-    (("hollowgate", "e"), ("route10", "w")),
+    (("hollowgate", "e"), ("hollowgate_b1f", "w")),
+    (("hollowgate_b1f", "e"), ("route10", "w")),
     (("route10", "s"), ("dusklight", "n")),
     (("emberport", "e"), ("route11", "w")),
     (("dusklight", "s"), ("route12", "n")),
@@ -2225,11 +2306,50 @@ EDGES = [
     (("epidimy", "w"), ("route22", "e")),
     (("route22", "n"), ("route23", "s")),
     (("route23", "n"), ("ascent", "s")),
-    (("ascent", "n"), ("astrion_plateau", "s")),
+    (("ascent", "n"), ("ascent_2f", "w")),
+    (("ascent_2f", "e"), ("ascent_3f", "w")),
+    (("ascent_3f", "e"), ("astrion_plateau", "s")),
     (("tidebrook", "n"), ("route24", "s")),
     (("route24", "e"), ("route25", "w")),
     (("route25", "e"), ("osts_cabin", "s")),
 ]
+
+# Cave mouths: carve an extra two-tile gate into each parent area, then chain the FRLG floors
+# from it.  A floor's first side is its entrance, its second side (when it has one) the way on.
+for _area, _side in (("seaglass", "e"), ("route2", "e"), ("route11", "e"), ("route24", "n"),
+                     ("route16", "n"), ("route8", "n"), ("route8", "s"), ("route20", "n"),
+                     ("route10", "n"), ("route5", "e"), ("route6", "e"), ("route7", "n")):
+    _a = AREAS[_area]
+    _open_gate(_area, _side, max(1, _a.w // 2 - 1) if _side in ("n", "s") else max(1, _a.h // 3))
+
+
+def _chain(start, areas):
+    """Edge list walking `start` -> each cave floor in turn (w/e or n/s gates)."""
+    out, prev = [], start
+    for i, area_id in enumerate(areas):
+        sides = FRLG_CAVES[area_id]["sides"]
+        out.append((prev, (area_id, sides[0])))
+        if i + 1 < len(areas):
+            prev = (area_id, sides[1])
+    return out
+
+
+CAVE_CHAINS = (
+    (("seaglass", "e"), ("seaglass_b1f", "seaglass_b2f", "seaglass_b3f", "seaglass_b4f")),
+    (("route2", "e"), ("diglets_warren",)),
+    (("route24", "n"), ("cerulean_hollow_1f", "cerulean_hollow_2f", "cerulean_hollow_b1f")),
+    (("route16", "n"), ("bandit_cache_b1f", "bandit_cache_b2f", "bandit_cache_b3f", "bandit_cache_b4f")),
+    (("route8", "n"), tuple(f"aurum_spire_{n}f" for n in range(1, 12))),
+    (("route20", "n"), ("cinderfall_mansion_1f", "cinderfall_mansion_2f",
+                        "cinderfall_mansion_3f", "cinderfall_mansion_b1f")),
+    (("route10", "n"), ("power_relay",)),
+    (("route5", "e"), ("underpath_north",)),
+    (("route7", "n"), ("underpath_east",)),
+)
+EDGES += [edge for start, chain in CAVE_CHAINS if chain for edge in _chain(start, chain)]
+EDGES += [(("diglets_warren", "e"), ("route11", "e")),
+          (("underpath_north", "s"), ("route6", "e")),
+          (("underpath_east", "e"), ("route8", "s"))]
 
 LINKS = {}
 for (_a, _sa), (_b, _sb) in EDGES:
@@ -2249,7 +2369,7 @@ CHESTS = {}
 for _r in ROUTES + PLACES:
     if _r.chest:
         CHESTS[_r.id] = [dict(tile=_r.chest, key=f"{_r.id}:chest",
-                              loot=(("biotrellis", 1), ("abl_excavator", 1), ("repaircell", 3)))]
+                              loot=(("biotrellis", 1), ("repaircell", 3)))]
 # the Ascent's waterfall pocket (the Hydroclimb reward nook, behind the falls)
 if "ascent" in CHESTS:
     CHESTS["ascent"] = [dict(tile=CHESTS["ascent"][0]["tile"], key="ascent:falls-pocket",
@@ -2259,7 +2379,78 @@ if "ascent" in CHESTS:
 # The Ascent Road's ball holds the Hydroclimb Module, exactly where its waterfall waits.
 ITEM_BALLS = {
     "ascent": [dict(tile=(22, 8), key="ascent:falls-ball", loot=(("abl_hydroclimb", 1),))],
+    # FireRed's smash-rock pockets (Kindle Road): cinder rocks seal these two nooks off Route 20's
+    # beach road -- the Shatterer cracks them open (the '&' tiles at (17, 10) and (32, 10))
+    "route20": [dict(tile=(16, 14), key="route20:ball-west", loot=(("thermalcore", 1), ("repaircell", 2))),
+                dict(tile=(32, 12), key="route20:ball-east", loot=(("chargecell", 2), ("superrepel", 2)))],
 }
+
+# One FRLG-style item ball on every cave floor, placed on the tile recovered from the layout.
+CAVE_LOOT = {
+    "mt_crescent_b1f": (("repel", 2), ("nanorepair", 2)),
+    "mt_crescent_b2f": (("plating", 1), ("nanorepair", 2)),
+    "hollowgate_b1f": (("repaircell", 3), ("superrepel", 2)),
+    "seaglass_b1f": (("hydrocell", 1), ("repel", 2)),
+    "seaglass_b2f": (("leftloop", 1), ("nanorepair", 2)),
+    "seaglass_b3f": (("nanorepair", 2), ("superrepel", 2)),   # the Surf analogue now lives in the Safari Reserve
+    "seaglass_b4f": (("thermalcore", 1), ("biotrellis", 1)),
+    "ascent_2f": (("nanorepair", 3), ("plating", 1)),
+    "ascent_3f": (("reticle", 1), ("nanorepair", 2)),
+    "diglets_warren": (("holdband", 1), ("repaircell", 2)),
+    "cerulean_hollow_1f": (("superrepel", 2), ("nanorepair", 2)),
+    "cerulean_hollow_2f": (("luckymote", 1), ("plating", 1)),
+    "cerulean_hollow_b1f": (("mastersticket", 1), ("nanorepair", 3)),
+    "bandit_cache_b1f": (("repel", 3),),
+    "bandit_cache_b2f": (("hydrocell", 1), ("repaircell", 2)),
+    "bandit_cache_b3f": (("banditticket", 1), ("nanorepair", 2)),
+    "bandit_cache_b4f": (("stabilizer", 1), ("plating", 1)),
+    "aurum_spire_1f": (("calciumvit", 1),),
+    "aurum_spire_2f": (("ironvit", 1),),
+    "aurum_spire_3f": (("proteinvit", 1),),
+    "aurum_spire_4f": (("zincvit", 1),),
+    "aurum_spire_5f": (("carbosvit", 1),),
+    "aurum_spire_6f": (("logicclip", 1),),
+    "aurum_spire_7f": (("reticle", 1),),
+    "aurum_spire_8f": (("holdband", 1),),
+    "aurum_spire_9f": (("leftloop", 1),),
+    "aurum_spire_10f": (("minddisc", 1),),
+    "aurum_spire_11f": (("veildisc", 1), ("nanorepair", 2)),
+    "cinderfall_mansion_1f": (("cinderdisc", 1), ("nanorepair", 2)),
+    "cinderfall_mansion_2f": (("thermalcore", 1), ("repaircell", 2)),
+    "cinderfall_mansion_3f": (("verdantdisc", 1), ("plating", 1)),
+    "cinderfall_mansion_b1f": (("shadowmodule", 1), ("biotrellis", 1)),
+    "power_relay": (("thunddisc", 1), ("chargecell", 2)),
+    "underpath_north": (("repel", 2), ("nanorepair", 1)),
+    "underpath_east": (("superrepel", 2), ("repaircell", 1)),
+}
+for _area_id, _meta in FRLG_CAVES.items():
+    ITEM_BALLS[_area_id] = [dict(tile=_meta["ball"], key=f"{_area_id}:ball",
+                                 loot=CAVE_LOOT.get(_area_id, (("nanorepair", 1),)))]
+
+# A few FRLG floors keep their signature boss as a one-off guardian battle (no capture on a loss).
+CAVE_GUARDIANS = {
+    "seaglass_b4f": ("glacibit-final", 45, "Frost Sentinel",
+                     ("The still water stirs. A towering cryo-form blocks the deepest grotto.",
+                      "Frost Sentinel: None pass the ice without a fight.")),
+    "power_relay": ("sparkit-final", 45, "Volt Warden",
+                    ("The relay hums. A charged guardian crackles beside the dynamo.",
+                     "Volt Warden: This current is mine to guard.")),
+    "cerulean_hollow_b1f": ("qubit-final", 50, "Hollow Mind",
+                            ("A silent presence waits in the black water.",
+                             "Hollow Mind: I have studied every mind that entered here.")),
+    "cinderfall_mansion_b1f": ("fusor-final", 45, "Ember Keeper",
+                               ("The cellar's furnace rekindles as an ancient heat-form rises.",
+                                "Ember Keeper: The old fire still burns.")),
+    "aurum_spire_11f": ("phaseling-final", 42, "Spire Warden",
+                        ("The lift doors open onto a cold, shifted corridor.",
+                         "Spire Warden: The experiments never left this floor.")),
+}
+for _area_id, (_sid, _lv, _name, _lines) in CAVE_GUARDIANS.items():
+    _meta = FRLG_CAVES[_area_id]
+    AREAS[_area_id].npcs.append(wm._npc(
+        f"{_area_id}:guardian", *_meta["guardian"], "#6e7396", "#37344c", _name, list(_lines),
+        wild_battle=(_sid, _lv), wild_flag=f"guardian:{_area_id}",
+        post=[f"{_name}: The floor is quiet again..."]))
 
 # the Route 10 nook is a real healer on the road (FRLG's Route 10 centre)
 HEALERS = [dict(id="route10-center", name="Cush's Repair Nook", area="route10",

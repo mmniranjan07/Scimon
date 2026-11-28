@@ -65,6 +65,7 @@ class GameState:
         self.intro_done = False
         self.rival_beaten = False
         self.opened_chests = set()           # keys of loot chests already opened (layered_room.Chest)
+        self.cleared = set()                 # field obstacles cleared: "area:x:y" (saplings / cinder rocks)
         self.visited_healers = set()         # healer ids the player has used: a wipe returns you to the nearest one
         self.visited_areas = set()           # areas the player has set foot in: a wipe never sends you forward
         self.beaten_trainers = set()         # trainer npc ids already defeated (no rematch, no more line of sight)
@@ -73,7 +74,8 @@ class GameState:
         self.look = None                     # player look code (sprites.make_look); None = the default look
         self.stamps = set()                  # gym stamps earned (ids into GYM_STAMPS)
         self.story = set()                   # Corrupt Bandits arc flags: bandit1, bandit2, snatch_done, exposed, boss_beaten
-        self.abilities = set()               # field ability ids: aquaboard, aerolift, lumen, excavator, hydroclimb
+        self.abilities = set()               # field ability ids: aquaboard, aerolift, lumen, excavator, hydroclimb,
+                                             # undercutter, shatterer
         self.snatched = None                 # a party Sci-Mon taken by the Bandits (Act 2 loss) until it is recovered
         self.playtime = 0.0                  # seconds of play, ticked by Engine.step
         self.repel_steps = 0                 # steps left on the active Repel Field (wild encounters are suppressed)
@@ -99,6 +101,13 @@ class GameState:
             return False
         self.abilities.add(ability_id)
         return True
+
+    def clear_obstacle(self, area, x, y):
+        """Record a field obstacle (sapling / cinder rock) as permanently cleared."""
+        self.cleared.add(f"{area}:{x}:{y}")
+
+    def obstacle_cleared(self, area, x, y):
+        return f"{area}:{x}:{y}" in self.cleared
 
 
     # ---- bag ----------------------------------------------------------------------

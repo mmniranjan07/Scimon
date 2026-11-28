@@ -17,7 +17,8 @@ random.seed(7)
 # ---- 1) the whole Kanto-shaped graph is present, validated and connected (routes.validate ran at import)
 EXPECT = ({"stonreach", "tidebrook", "aurum", "emberport", "verdance", "dusklight", "vespera", "cinderfall",
            "astrion_plateau", "osts_cabin", "mossmere", "mt_crescent", "hollowgate", "ascent", "seaglass"}
-          | {f"route{n}" for n in range(2, 26)} | {"route2n", "route1", "epidimy", "overworld"})
+          | {f"route{n}" for n in range(2, 26)} | {"route2n", "route1", "epidimy", "overworld"}
+          | set(kanto.FRLG_CAVES))
 missing = EXPECT - set(routes.AREAS) - {"overworld"}
 assert not missing, f"missing areas: {sorted(missing)}"
 assert routes.validate()
@@ -126,8 +127,8 @@ cross("route2n"); cross("stonreach"); shot("net_stonreach")
 assert ovs.map.name == "Stonreach Town"
 cross("route3"); cross("mt_crescent"); shot("net_crescent")
 
-# Mt. Crescent -> Route 4 (the FRLG descent passes the hidden clearing) -> Tidebrook
-cross("route4")
+# Mt. Crescent -> its two FRLG floors -> Route 4 (the descent passes the hidden clearing) -> Tidebrook
+cross("mt_crescent_b1f"); cross("mt_crescent_b2f"); cross("route4")
 chest = routes.CHESTS["route4"][0]
 cx, cy = chest["tile"]
 before = {i: eng.state.qty(i) for i, _ in chest["loot"]}
@@ -230,6 +231,6 @@ ovs._blackout_to(healer)
 assert ovs.map.area == healer["area"], ovs.map.area
 shot("net_blackout")
 
-print("OK network: 42 areas validated + rendered; Riven->Epidimy->Mossmere->Stonreach->Crescent->Tidebrook walked;"
+print(f"OK network: {len(routes.AREAS)} areas validated + rendered; Riven->Epidimy->Mossmere->Stonreach->Crescent floors->Tidebrook walked;"
       " hidden chests + the Ascent item ball and falls pocket opened and synced;"
       " far-wipe returns to the nearest visited healer")

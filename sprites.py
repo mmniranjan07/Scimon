@@ -315,6 +315,8 @@ class NPC(Character):
         self.aside = d.get("aside")                    # where a beaten gate guard steps out of the way
         self.stamp = d.get("stamp")                    # gym stamp id this leader awards when first beaten
         self.disc = d.get("disc")                      # move disc item id this leader also hands over
+        self.wild_battle = d.get("wild_battle")        # (species_id, level): a guardian's one-off wild battle
+        self.wild_flag = d.get("wild_flag")            # story flag set once the guardian has been beaten/caught
         self.speed = WALK_TILES_PER_SEC * TILE
         self.moving, self.target = False, (d["x"], d["y"])
         self.scan_t = random.uniform(0.8, 2.2)         # seconds until the next idle head turn

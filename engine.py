@@ -81,6 +81,13 @@ class Engine:
         self._save_t = 0.0
         self.autosave = not headless      # tests/headless runs never touch the save file
         self._saved = None                # last string written by the autosave
+        self._bg_steps = None             # optional preload iterator drained a few assets per frame
+
+    def start_background(self, steps):
+        """Drain an assets.asset_jobs() iterator a few assets per frame while the game runs.
+        The browser build uses this to decode the Scimon art after the title screen is up
+        (assets.image() caches on demand, so it is also safe to never finish)."""
+        self._bg_steps = iter(steps)
 
     # ---- display / touch layout -----------------------------------------------------------
     def _apply_layout(self, layout):
@@ -270,11 +277,24 @@ class Engine:
         self.controls.draw(self.screen, self)      # ... with the controls drawn around / over it
         return self.screen
 
+    def _drain_background(self):
+        """Decode a couple of queued preload assets per frame (see start_background)."""
+        if self._bg_steps is None:
+            return
+        for _ in range(2):
+            try:
+                job = next(self._bg_steps)
+            except StopIteration:
+                self._bg_steps = None
+                return
+            assets.load_job(job)
+
     async def run_async(self):
         """Main loop. `await asyncio.sleep(0)` each frame hands control back to the browser when the
         game runs as WebAssembly (pygbag); on desktop it is a no-op, so behaviour is unchanged."""
         while self.running:
             dt = min(0.05, self.clock.tick(FPS) / 1000.0)      # clamp so a stall can't teleport the player
+            self._drain_background()
             for e in pygame.event.get():
                 self.dispatch(e)
             if sys.platform == "emscripten":

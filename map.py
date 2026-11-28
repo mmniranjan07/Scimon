@@ -178,6 +178,24 @@ def draw_overworld_tile(surf, t, sx, sy, mx, my, rows, habitat=None):
         R("#5f6f7a", 0, 13, 16, 3)
         lit = h > 0.5
         R("#59f3ff" if lit else "#c98bff", 6, 9, 2, 2)
+    elif t == "%":                                       # sapling: the Undercutter's cuttable tree
+        surf.blit(base, (sx, sy))
+        R("#8a6a42", 7, 9, 2, 5)
+        R("#6f5535", 7, 9, 1, 5)
+        R("#2f6322", 4, 8, 8, 2)
+        R("#3f7a2e", 4, 3, 8, 6)
+        R("#5aa042", 5, 2, 6, 3)
+        R("#5be07f", 5 + int(h * 3), 3, 2, 2)
+    elif t == "&":                                       # cracked cinder rock: the Shatterer's target
+        surf.blit(base, (sx, sy))
+        R("#6a6258", 2, 6, 12, 8)
+        R("#7e756b", 2, 6, 12, 2)
+        R("#8a8078", 4 + int(h * 6), 6, 3, 1)
+        R("#4f4840", 2, 12, 12, 2)
+        R("#2a2622", 8, 5, 1, 4)                         # the crack (the Shatterer splits it)
+        R("#2a2622", 9, 8, 1, 5)
+        R("#2a2622", 7, 9, 1, 4)
+        R("#e06838" if h > 0.5 else "#f0a03a", 11, 9, 1, 1)
     # T trees are drawn in a later pass (they overhang neighbouring tiles); B/D stay plain grass.
 
 
@@ -470,6 +488,36 @@ class TileMap:
         """Re-apply saved state (opened chests) to the room's objects."""
         for o in self.interactables.values():
             o.sync(state)
+
+    def sync_cleared(self, state):
+        """Drop field obstacles the save records as cleared (saplings / cinder rocks -- routes.CLEARABLE)
+        from this map's rows, collision and baked ground.  Area rows themselves stay pristine."""
+        if self.kind != "overworld":
+            return
+        rows, changed = [], False
+        for y, row in enumerate(self.rows):
+            chars = list(row)
+            for x, c in enumerate(chars):
+                if c in routes.CLEARABLE and state.obstacle_cleared(self.area, x, y):
+                    chars[x] = "G"                        # cleared ground: plain lawn under the obstacle
+                    changed = True
+            rows.append("".join(chars))
+        if changed:
+            self.rows = rows
+            self.solid_rects = self._build_solid_rects()
+            self.tile_rects = list(self.solid_rects)
+            self.rerender()
+
+    def rerender(self):
+        """Rebake the cached ground after the rows changed (a field obstacle was cleared)."""
+        if self.kind != "overworld" or self.surface is None:
+            return
+        if self.area == "overworld":
+            self._render_overworld()
+        else:
+            a = AREAS.get(self.area)
+            if a:
+                self._render_styled(a) if a.styled else self._render_route()
 
     def draw_top(self, surf, cam, t):
         """Overlays that must sit above the depth-sorted props (the lab beacon glow / a room's foreground layer)."""

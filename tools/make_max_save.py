@@ -23,14 +23,15 @@ LEVEL = 99
 CREDITS = 100_000
 COINS = 500
 
-# every field module: F (Aerolift), the board/flare/burrow/climb all usable from the first step
-FIELD_ABILITIES = ("aquaboard", "aerolift", "lumen", "excavator", "hydroclimb")
+# every field module: F (Aerolift), the board/flare/burrow/climb/cutter/shatter all usable from the first step
+FIELD_ABILITIES = ("aquaboard", "aerolift", "lumen", "excavator", "hydroclimb", "undercutter", "shatterer")
 
 SUPPLIES = {                                                           # the belt, generously stocked
     "repaircell": 30, "nanorepair": 30, "stabilizer": 20, "chargecell": 20,
     "repel": 10, "superrepel": 10,
     "standard": 10, "cryo": 10, "magnetic": 10, "bio": 10,             # capture modules
     "abl_aquaboard": 1, "abl_aerolift": 1, "abl_lumen": 1, "abl_excavator": 1, "abl_hydroclimb": 1,
+    "abl_undercutter": 1, "abl_shatterer": 1,
 }
 
 

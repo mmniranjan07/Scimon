@@ -277,4 +277,126 @@ for _ in range(30):
 assert st.location["area"] == "route1" and st.location["tile"] == [11, 25], "burrowed outside a cave!"
 print("OK excavator refuses outside caves")
 
+# ---- 15. the FireRed-order award points ---------------------------------------------------------------------------
+# Every field ability is handed out where FireRed hands out its HM analogue, in FireRed's exact
+# walkthrough order: Cut -> Flash -> Fly -> Surf -> Strength -> Rock Smash -> Waterfall.
+import towns as towns_mod
+import epidimy as epi_mod
+
+def town_npc(area_id, npc_id, from_routes=False):
+    area = AREAS[area_id] if from_routes else next(t for t in towns_mod.TOWNS if t.id == area_id)
+    npcs = area.npcs if from_routes else area.npcs
+    return next(n for n in npcs if n["id"] == npc_id)
+
+brie = town_npc("emberport", "emberport-captain")
+assert brie["gives"] == "abl_undercutter" and brie["gate"] == "stamps:3", brie
+aide = next(n for b in AREAS["route2n"].buildings if b.interior for n in b.interior.npcs if n["id"] == "route2n-aide")
+assert aide["gives"] == "abl_lumen" and aide["gate"] == ("dex:10", "item:abl_undercutter"), aide
+skye = next(n for b in AREAS["route16"].buildings if b.interior for n in b.interior.npcs if n["id"] == "route16-fly")
+assert skye["gives"] == "abl_aerolift" and skye["gate"] == "stamps:5", skye
+marlin = town_npc("safari", "safari-lodge", from_routes=True)
+assert marlin["gives"] == "abl_aquaboard" and not marlin["gate"], marlin
+bramble = next(n for b in AREAS["vespera"].buildings if b.interior for n in b.interior.npcs if n["id"] == "vespera-warden")
+assert bramble["gives"] == "abl_excavator" and bramble["gate"] == "item:wardens_drillbit", bramble
+assert bramble.get("takes") == "wardens_drillbit", bramble
+lann = next(n for n in AREAS["route20"].npcs if n["id"] == "route20-crater-keeper")
+assert lann["gives"] == "abl_shatterer" and lann["gate"] == "stamps:8", lann
+# Fern no longer hands out a module (Aerolift moved to the Route 16 gate, FireRed's Fly girl)
+fern = next(n for b in epi_mod.BUILDINGS if b.interior for n in b.interior.npcs if n.get("stamp") == "green")
+assert fern.get("module") is None and not fern.get("gives"), fern
+print("OK FireRed-order award points")
+
+# ---- 16. the strict FireRed walkthrough order ---------------------------------------------------------------------
+st = GameState()
+order = []
+
+def award(item):
+    st.add_item(item, 1)
+    for a in abilities.sync_from_items(st):
+        order.append(a)
+
+award("abl_undercutter")                                        # 1. Cut: the S.S. Anne captain
+st.captured |= {f"s{i}" for i in range(12)}                     # 10 dex logged on the way
+st.add_item("abl_undercutter", 1)                               # already held: the aide's item gate passes
+award("abl_lumen")                                              # 2. Flash: the Route 2 gate aide
+st.stamps |= {"green", "boulder", "cascade", "thunder", "rainbow"}
+award("abl_aerolift")                                           # 3. Fly: the Route 16 gate
+award("abl_aquaboard")                                          # 4. Surf: the reserve's secret lodge
+st.add_item("wardens_drillbit", 1)
+award("abl_excavator")                                          # 5. Strength: the Gold Teeth fetch
+st.stamps |= {"soul", "marsh", "volcano"}
+award("abl_shatterer")                                          # 6. Rock Smash: the crater keeper
+award("abl_hydroclimb")                                         # 7. Waterfall: the Ascent Road ball
+assert order == ["undercutter", "lumen", "aerolift", "aquaboard", "excavator", "shatterer", "hydroclimb"], order
+assert abilities.gate_met(st, ("dex:10", "item:abl_undercutter"))     # tuple gates all-pass
+assert not abilities.gate_met(st, ("dex:10", "item:nonexistent"))     # ...and any-fail
+st2 = GameState()
+assert not abilities.gate_met(st2, "item:wardens_drillbit")
+st2.add_item("wardens_drillbit", 1)
+assert abilities.gate_met(st2, "item:wardens_drillbit")
+print("OK strict FireRed order:", " -> ".join(order))
+
+# ---- 17. field obstacles: saplings and cinder rocks ---------------------------------------------------------------
+from routes import CLEARABLE
+assert CLEARABLE == {"%": "undercutter", "&": "shatterer"}
+# the glyphs exist where they should and validate() proved every pocket reachable + soft-lock free
+assert any(c == "%" for r in next(a for a in AREAS.values() if a.id == "emberport").rows for c in r)
+route20 = next(a for a in AREAS.values() if a.id == "route20")
+assert [(x, y) for y, r in enumerate(route20.rows) for x, c in enumerate(r) if c == "&"] \
+    == [(17, 10), (32, 10)], "the Route 20 smash rocks moved"
+# the smash-rock pockets hide their item balls
+balls = {b["key"] for b in ITEM_BALLS["route20"]}
+assert balls == {"route20:ball-west", "route20:ball-east"}, balls
+# the Emberport sapling blocks the gym door and clears for good (FireRed's Cut bush)
+from overworld import OverworldScene
+ovs2 = OverworldScene()
+eng2 = Engine(); eng2.push(ovs2)
+for _ in range(30):
+    eng2.step(1 / 60)
+st3 = eng2.state
+st3.intro_done = True
+st3.stamps |= {"green", "boulder", "cascade"}
+st3.party = [create_scimon("aquabit", 12), create_scimon("florabot", 12),
+             create_scimon(first_species("Geologic"), 12)]
+ovs2._fly_to("emberport", (4, 19))
+for _ in range(30):
+    eng2.step(1 / 60)
+assert ovs2.map.tile_at(4, 17) == "%" and ovs2.map.is_solid(4, 17)
+ovs2.player.place(4, 18, "up")
+ovs2.interact()                                                 # no ability yet: refused
+assert not st3.obstacle_cleared("emberport", 4, 17), "cleared without the ability"
+st3.add_item("abl_undercutter", 1)
+ovs2._sync_abilities()
+ovs2.interact()
+for _ in range(10):
+    eng2.step(1 / 60)
+assert st3.obstacle_cleared("emberport", 4, 17), "the sapling did not clear"
+assert ovs2.map.tile_at(4, 17) == "G" and not ovs2.map.is_solid(4, 17), "the ground did not reopen"
+ovs2._fly_to("route6", (10, 37))
+for _ in range(30):
+    eng2.step(1 / 60)
+ovs2._fly_to("emberport", (4, 19))
+for _ in range(30):
+    eng2.step(1 / 60)
+assert ovs2.map.tile_at(4, 17) == "G", "the clearing did not persist across travel"
+# ...and across a save round trip (state.cleared rides the save like opened_chests)
+import savegame as _sg
+raw = _sg.serialize(st3)
+st4 = GameState()
+_sg._read = lambda: raw
+assert _sg.load(st4)
+assert st4.obstacle_cleared("emberport", 4, 17), "the clearing did not ride the save"
+print("OK field obstacles (saplings + cinder rocks)")
+
+# ---- 18. the Drill Bit fetch: the warden consumes the token and hands over the Excavator --------------------------
+st3.add_item("wardens_drillbit", 1)
+assert abilities.gate_met(st3, "item:wardens_drillbit")
+from types import SimpleNamespace
+ovs2._after_talk(SimpleNamespace(gives="abl_excavator", gate="item:wardens_drillbit",
+                                 takes="wardens_drillbit", heals=False))
+assert "excavator" in st3.abilities, "the warden did not unlock the Excavator"
+assert st3.qty("wardens_drillbit") == 0, "the warden did not take the drill bit back"
+assert st3.qty("abl_excavator") == 1, "the module was not added to the Pack"
+print("OK Drill Bit fetch (the Gold Teeth rule)")
+
 print("ALL OK")

@@ -186,7 +186,7 @@ BUILDINGS = [
                   ], [("petalug", 12), ("florabot", 14)],
                       post=["Fern: Magnificent, {name}!",
                             "Fern: The Green Gym is proud to have rooted for you. Come back any time."],
-                      facing="down", stamp="green", disc="verdantdisc", module="abl_aerolift",
+                      facing="down", stamp="green", disc="verdantdisc",
                      requires=("gym-sora", "gym-rook"),
                      locked=["Fern: Not so fast, {name}!",
                              "Fern: The ring has an order - Sora first, then Rook.",

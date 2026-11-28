@@ -13,7 +13,8 @@ Grid legend (the same letters as worldmap.OVERWORLD_SOLID, so TileMap collision 
                  J lighthouse (2x2)  X loot chest
 Peaceful towns: no tall grass, so no wild encounters here."""
 import worldmap as wm
-from worldmap import BACK_ZONES, Building, Interior, INTERIOR_SOLID, PALETTES, ROOM_ROWS, _npc, _trainer, open_backs, trim_footprints
+from worldmap import (BACK_ZONES, Building, Interior, INTERIOR_SOLID, PALETTES, ROOM_ROWS, CLEARABLE,
+                      _npc, _trainer, open_backs, trim_footprints)
 
 # MPW look code without importing pygame (the formula behind sprites.make_look): sheet * 1024 + 1 + skin + 6*hair + 48*cloth
 def _look(sheet, skin, hair, cloth):
@@ -241,13 +242,24 @@ def validate_town(t):
     """The Epidimy checks, generalized: shape, doors, full walkability from the start, NPCs never cut the town."""
     rows, W, H = t.ROWS, t.w, t.h
     solid = wm.OVERWORLD_SOLID
+    if any(c in CLEARABLE for r in rows for c in r):
+        # the town hosts field obstacles (FireRed's cut-bush gym door): the walk treats them as their
+        # cleared selves, since the ability that clears them is handed out in this very town
+        solid = solid - set(CLEARABLE)
     assert len(rows) == H and all(len(r) == W for r in rows), f"{t.id}: ragged rows"
     for b in t.buildings:
         assert b.area == t.id
         x, y = b.door
         assert rows[y][x] == "D", f"{t.id}/{b.id}: door is not a D tile"
         ex, ey = b.entry_return
-        assert rows[ey][ex] not in solid, f"{t.id}/{b.id}: entry_return is solid"
+        assert rows[ey][ex] not in solid or rows[ey][ex] in CLEARABLE, \
+            f"{t.id}/{b.id}: entry_return is solid"
+        if rows[ey][ex] in CLEARABLE:
+            # FireRed's cut-bush door: the obstacle IS the approach, so the exit can only ever run
+            # after the player cleared it -- assert the ability is handed out in this very town
+            need = "abl_" + CLEARABLE[rows[ey][ex]]
+            assert any(n.get("gives") == need for n in t.npcs), \
+                f"{t.id}/{b.id}: door blocked by an obstacle no one here clears"
         i = b.interior
         ex, ey = i.exit_tile
         assert i.rows[ey][ex] == "E", f"{t.id}/{b.id}: interior exit tile is not E"
@@ -347,7 +359,9 @@ def _emberport_build(g, gates):
     g.rect(16, 12, 28, 13, "P")                    # east road (Route 11 gate)
     g.rect(11, 14, 16, 17, "p")
     g.g[15][13] = "q"
-    # the gym stands west like Vermilion's
+    # the gym stands west like Vermilion's, its door blocked by a sapling (FireRed's Cut bush:
+    # the survey captain on the pier hands over the Undercutter that clears it)
+    g.g[17][4] = "%"
     g.rect(9, 20, 10, 25, "I")                     # the fishing pier, out into the ocean
     g.rect(26, 19, 27, 20, "J")                    # the lighthouse footprint (2x2)
     g.put(((12, 21), (16, 21)), "d", only="s")     # mooring posts along the quay
@@ -434,8 +448,8 @@ def _cabin_build(g, gates):
     g.put(((9, 6), (12, 10)), "F", only="G")
 
 
-def _gate_guard(name, lines, service=None):
-    return _npc(name, 6, 6, "#7f9ec9", "#3f4a5a", name.split("-", 1)[1].replace("-", " ").title(), lines, service=service)
+def _gate_guard(name, lines, service=None, **kw):
+    return _npc(name, 6, 6, "#7f9ec9", "#3f4a5a", name.split("-", 1)[1].replace("-", " ").title(), lines, service=service, **kw)
 
 
 TOWNS = [
@@ -625,7 +639,12 @@ TOWNS = [
                      "Dock: Route 11 - officially a road, unofficially a bench with a road attached."]))],
          [_npc("emberport-captain", 9, 22, "#7f9ec9", "#3f4a5a", "Captain Brie", [
               "Brie: The pier's open, but no boats run since the ferry line folded.",
-              "Brie: Walk the sea routes if you must - watch the tide tables."]),
+              "Brie: Walk the sea routes if you must - watch the tide tables."],
+              gives="abl_undercutter", gate="stamps:3",
+              gift_line="Brie: A researcher with three stamps deserves proper equipment. Take the survey "
+                        "vessel's Undercutter Module - my botanists clear saplings with it all the time.",
+              gate_hint="Brie: The survey gear stays locked up until I see three stamps in your case. "
+                        "Come back when the wider region knows your name."),
           _npc("emberport-harbour", 13, 12, "#8fae6f", "#4a5a34", "Harbourmaster Gale", [
               "Gale: Emberport moves half the region's freight, {name}.",
               "Gale: All of it by road now. The north gate stays busy."]),
@@ -747,7 +766,12 @@ TOWNS = [
                   "Warden Bramble: The Safari Reserve survey is over - the gates are open!",
                   "Warden Bramble: Two hundred credits buys the trip: twenty Safari Modules, four hundred steps.",
                   "Warden Bramble: In the reserve you don't battle - you bait, you go near, you throw. Go on."],
-                  service="safari")]),
+                  service="safari",
+                  gives="abl_excavator", gate="item:wardens_drillbit", takes="wardens_drillbit",
+                  gift_line="Bramble: My drill bit! Lost it on the ridge years ago. Here - the Excavator "
+                            "Module. It burrows a lost researcher out of any cave, straight to the mouth.",
+                  gate_hint="Bramble: My lucky drill bit is still out there somewhere - lost it on the "
+                            "reserve's west ridge. Bring it back and I'll part with my Excavator Module.")]),
           _mart("vespera", "Vespera Supply Mart", 20, 17, "Clerk Orchid",
                 ["Orchid: Welcome to the Vespera Supply Mart, {name}!",
                  "Orchid: Half the town trains Scimons in the hedges. Stock reflects that."]),

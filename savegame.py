@@ -54,6 +54,7 @@ def serialize(st):
         "captured": sorted(st.captured), "seen": sorted(getattr(st, "seen", ())), "rival_species": st.rival_species,
         "intro_done": st.intro_done, "rival_beaten": st.rival_beaten,
         "opened_chests": sorted(str(k) for k in st.opened_chests),
+        "cleared": sorted(str(k) for k in getattr(st, "cleared", ())),
         "visited_healers": sorted(str(k) for k in getattr(st, "visited_healers", ())),
         "visited_areas": sorted(str(k) for k in getattr(st, "visited_areas", ())),
         "beaten_trainers": sorted(str(k) for k in getattr(st, "beaten_trainers", ())),
@@ -154,6 +155,7 @@ def load(st):
         st.intro_done = bool(d.get("intro_done"))
         st.rival_beaten = bool(d.get("rival_beaten"))
         st.opened_chests = set(d.get("opened_chests", []))
+        st.cleared = set(d.get("cleared", []))          # migration: saves before obstacle clearing default to none
         st.visited_healers = set(d.get("visited_healers", []))
         st.visited_areas = set(d.get("visited_areas", []))
         st.beaten_trainers = set(d.get("beaten_trainers", []))

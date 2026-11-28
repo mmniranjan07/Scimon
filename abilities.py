@@ -1,19 +1,33 @@
 """Scimon field abilities and fishing system.
 
 Replaces FireRed's HM system with scientific-ability unlocks that are:
-- Distributed like FireRed's HMs: each one is handed over at the same kind of story
-  milestone (a dex-requirement gift, a gym-leader award, a postgame item on the ground)
+- Distributed in FireRed's exact walkthrough order, each one handed over at the same kind
+  of story milestone (a harbour captain, a gate-house aide, a reserve lodge, a fetch
+  sidequest, a postgame NPC, an item ball on the ground)
 - Once unlocked, usable from the overworld without teaching a move (F = Aerolift,
-  G = Excavator, confirm facing water = fish / board)
+  G = Excavator, confirm facing water = fish / board, confirm facing a sapling / cinder
+  rock = Undercutter / Shatterer)
 - Tracked durably in the save (like FireRed's gym badges gating HM usage)
 
-FireRed mapping:  Lumen = HM05 Flash (Oak's aide, 10-dex requirement) - Prof. Venn, 10 dex
-entries.  Aerolift = HM02 Fly (a route gate) - Leader Fern after the Green Stamp.
-Aquaboard = HM03 Surf (mid/post-game milestone) - the boss-victory aftermath.
-Excavator = HM04 Strength (a fetch sidequest) - the Route 4 supply chest.
-Hydroclimb = HM07 Waterfall (an item ball on the ground in a postgame place) - the Ascent
-Road.  Rods are geographic tiers like FireRed's (Epidimy -> Route 12 -> Route 20), and
-fishing needs only a rod - never the Aquaboard.
+FireRed mapping (awarded in FireRed's HM01..HM07 walkthrough order):
+  Undercutter  = HM01 Cut (S.S. Anne captain, post-Cascade) - the survey captain at
+                 Emberport's pier, once three stamps are earned.
+  Lumen        = HM05 Flash (Oak's aide in the Route 2 gate house, 10 caught) - Venn's
+                 aide in the Route 2 Forest Gate hut, once the Sci-Dex holds ten entries
+                 AND the Undercutter is held (FireRed's S.S. Anne -> Diglett's Cave
+                 backtrack, made deterministic).
+  Aerolift     = HM02 Fly (the girl in the Route 16 gate building, post-Rainbow) - the
+                 Verdance Gate attendant, once five stamps are earned.
+  Aquaboard    = HM03 Surf (the Safari Zone secret house) - the lodge keeper at the far
+                 end of the Vespera Safari Reserve.
+  Excavator    = HM04 Strength (the warden's Gold Teeth fetch) - return the warden's
+                 lost Drill Bit (an item ball deep in the reserve) to the Safari Gate
+                 warden in Vespera.
+  Shatterer    = HM06 Rock Smash (an old man on Kindle Road, postgame) - the crater
+                 keeper on Route 20's volcanic shore, once all eight stamps are earned.
+  Hydroclimb   = HM07 Waterfall (an item ball in a postgame place) - the Ascent Road.
+  Rods are geographic tiers like FireRed's (Epidimy -> Route 12 -> Route 20), and
+  fishing needs only a rod - never the Aquaboard.
 
 Fishing replaces FireRed's rod system: three rod tiers catch water-habitat families at
 different level ranges, with the gym ceiling applied.  Fishing uses its own encounter
@@ -60,6 +74,18 @@ ABILITIES = {
         "req_type": "Hydro",
         "gym_hint": "An item ball lying on the Ascent Road.",
     },
+    "undercutter": {
+        "name": "Undercutter",
+        "desc": "Clear saplings blocking the road with a Botanic-type Scimon.",
+        "req_type": "Botanic",
+        "gym_hint": "Captain Marlow's survey vessel, moored at Emberport's pier.",
+    },
+    "shatterer": {
+        "name": "Shatterer",
+        "desc": "Crack cinder rocks with a Geologic-type Scimon.",
+        "req_type": "Geologic",
+        "gym_hint": "The crater keeper on Route 20's volcanic shore.",
+    },
 }
 
 # ability id -> the key item that carries it (an `abl_*` module in the Pack's key folder).
@@ -71,6 +97,8 @@ ABILITY_ITEM = {
     "lumen": "abl_lumen",
     "excavator": "abl_excavator",
     "hydroclimb": "abl_hydroclimb",
+    "undercutter": "abl_undercutter",
+    "shatterer": "abl_shatterer",
 }
 
 
@@ -86,18 +114,28 @@ def sync_from_items(state):
 
 def gate_met(state, gate):
     """Grant gates for NPC handovers, mirroring FireRed's HM conditions.
-    `gate` is None or a string: "flag:<story flag>" (a story milestone such as
-    boss_beaten), "dex:<n>" (n distinct Sci-Mon captured -- FireRed's 10-dex Flash) or
-    "stamps:<n>" (n gym stamps earned -- the bike-shop style milestone)."""
+    `gate` is None, a string or a tuple of strings (every one must pass):
+    "flag:<story flag>" (a story milestone such as boss_beaten),
+    "dex:<n>" (n distinct Sci-Mon captured -- FireRed's 10-dex Flash),
+    "stamps:<n>" (n gym stamps earned -- the bike-shop style milestone) or
+    "item:<item id>" (the Pack holds the item -- the Drill Bit fetch, FireRed's
+    Gold Teeth)."""
     if not gate:
         return True
-    kind, _, val = gate.partition(":")
-    if kind == "flag":
-        return val in getattr(state, "story", ())
-    if kind == "dex":
-        return len(getattr(state, "captured", ()) or ()) >= int(val)
-    if kind == "stamps":
-        return len(getattr(state, "stamps", ()) or ()) >= int(val)
+    for g in (gate if isinstance(gate, (tuple, list)) else (gate,)):
+        kind, _, val = g.partition(":")
+        if kind == "flag":
+            ok = val in getattr(state, "story", ())
+        elif kind == "dex":
+            ok = len(getattr(state, "captured", ()) or ()) >= int(val)
+        elif kind == "stamps":
+            ok = len(getattr(state, "stamps", ()) or ()) >= int(val)
+        elif kind == "item":
+            ok = state.qty(val) > 0
+        else:
+            ok = True
+        if not ok:
+            return False
     return True
 
 # --------------------------------------------------------------------------- fishing rods

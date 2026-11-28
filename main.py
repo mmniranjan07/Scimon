@@ -65,12 +65,15 @@ async def main():
         font = pygame.font.Font(None, 36)
         _loading(engine.screen, font, 0, 1)
         await asyncio.sleep(0)
-        for done, total in assets.preload_steps():            # yield to the browser every few assets
+        # Boot loads the core art (overworld / UI / fonts); the 654 Scimon views are queued
+        # below and decoded a few per frame while the game already runs (see Engine.start_background).
+        for done, total in assets.preload_steps(sections=("core",)):
             if done % 8 == 0 or done == total:
                 pygame.event.pump()
                 _loading(engine.screen, font, done, total)
                 await asyncio.sleep(0)
         engine.push(TitleScene())
+        engine.start_background(assets.asset_jobs(sections=("dex",)))
         await engine.run_async()
     except SystemExit:
         raise

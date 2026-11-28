@@ -24,14 +24,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install pygbag
-        run: pip install pygbag
+      - name: Install pygbag + Pillow
+        run: pip install pygbag pillow
       - name: Stage only what the game needs (no tests/tools)
         run: |
           mkdir -p stage
           cp main.py stage/
           cp ./*.py stage/ 2>/dev/null || true
           cp -r assets stage/assets
+          # the browser build boots from scimon_db_data.py (compiled into the bundle), so the
+          # JSON copy is redundant; _contact_sheet is a tool artifact; mpw/mon is no longer loaded
+          rm -f stage/assets/scimon/_contact_sheet.png
+          rm -f stage/assets/scimon_database.json
+          rm -rf stage/assets/mpw/mon
+      - name: Optimize Scimon sprites for the web (320px, 255 colours)
+        run: python tools/build_web_sprites.py --src stage/assets/scimon
       - name: Build WebAssembly bundle
         run: python -m pygbag --build --archive stage
       - name: Prepare Pages artifact

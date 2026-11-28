@@ -9,6 +9,7 @@ Tile legend = the overworld legend in worldmap.py, using only tiles the game alr
   R bridge   I pier planks   V volcanic ground   U sea-glass decal            (walkable, see townview.draw_ground)
   X loot chest   n cinder rock   o lava pool   Z monument   C moon crystal   t tunnel beam   K garden arch
   d mooring post   J lighthouse (2x2 footprint)   * item ball   ^ waterfall (Hydroclimb shortcut)
+  % sapling (the Undercutter clears it)   & cracked cinder rock (the Shatterer cracks it)
                                                                       (solid props, see townview.build_props)
 The ridges of the reference are `l` ledges: walk into one from the tile above and you hop over it; from the sides or below it blocks. Its stairs are `P` gaps; the leafy undergrowth is walkable lawn.
 
@@ -161,12 +162,35 @@ ZONE_TABLE = {
                ("forest", "g", [(26, 9, 33, 24)]), ("meadow", "g", [(11, 9, 24, 24)])],
 }
 
+# FRLG cave floors recovered from the decomp: habitat, hand-set band, gym progression and postgame flag.
+_CAVE_ZONES = {}
+for _ids, _hab, _band, _gym, _post in (
+    (("mt_crescent_b1f", "mt_crescent_b2f"), "cave", (7, 14), 2, False),
+    (("hollowgate_b1f",), "tunnel", (14, 20), 3, False),
+    (("seaglass_b1f", "seaglass_b2f", "seaglass_b3f", "seaglass_b4f"), "cave", (22, 32), 5, False),
+    (("ascent_2f", "ascent_3f"), "cave", (36, 48), 7, True),
+    (("diglets_warren",), "tunnel", (10, 16), 2, False),
+    (("cerulean_hollow_1f", "cerulean_hollow_2f", "cerulean_hollow_b1f"), "cave", (38, 50), 8, True),
+    (("bandit_cache_b1f", "bandit_cache_b2f", "bandit_cache_b3f", "bandit_cache_b4f"),
+     "tunnel", (18, 26), 3, False),
+    (tuple(f"aurum_spire_{n}f" for n in range(1, 12)), "tunnel", (30, 42), 7, False),
+    (("cinderfall_mansion_1f", "cinderfall_mansion_2f", "cinderfall_mansion_3f",
+      "cinderfall_mansion_b1f"), "tunnel", (34, 44), 8, False),
+    (("power_relay",), "tunnel", (34, 44), 7, False),
+    (("underpath_north", "underpath_east"), "tunnel", (12, 18), 2, False),
+):
+    for _id in _ids:
+        _CAVE_ZONES[_id] = (_hab, _band, _gym, _post)
+
 # Zone level bands for places the Sci-Database has no survey records for (the reserve's wardens set
 # their own bands: a gym-6 region, so Vespera's ceiling applies through ZONE_GYM below).
 BAND_OVERRIDES = {
     ("safari", "meadow"): (16, 26), ("safari", "water"): (18, 28),
     ("safari", "forest"): (20, 30), ("safari", "highland"): (22, 32),
 }
+for _id, (_hab, _band, _gym, _post) in _CAVE_ZONES.items():
+    ZONE_TABLE[_id] = [(_hab, "g", None)]
+    BAND_OVERRIDES[(_id, _hab)] = _band
 
 _DB_BANDS = {(b["area_id"], h["id"]): (b["min_level"], b["max_level"])
              for h in _HABITATS.values() for b in h["source_area_level_bands"]}
@@ -236,6 +260,10 @@ ZONE_GYM = {
     "ascent": 7,                                                             # postgame zone
 }
 POSTGAME_ZONES = {"ascent"}                # explicit postgame designations (ceiling 50 after the boss)
+for _id, (_hab, _band, _gym, _post) in _CAVE_ZONES.items():
+    ZONE_GYM[_id] = _gym
+    if _post:
+        POSTGAME_ZONES.add(_id)
 
 # The cave places the Excavator ability can burrow out of (FireRed's Escape Rope): K_g warps the
 # player back to the mouth they came in through (the network's link arrival into the place).
@@ -284,6 +312,8 @@ LINKS = {
 # numbered routes and wild places between them.  Both are pure data; this merge wires the whole network together.
 import towns
 import kanto
+
+CAVE_PLACES += tuple(kanto.FRLG_CAVES)
 
 for _t in towns.TOWNS:
     AREAS[_t.id] = Area(_t.id, _t.name, _t.ROWS, _t.signs, _t.npcs, _t.buildings, styled=True,
@@ -352,6 +382,7 @@ def _safari_rows():
     put(15, 24, 20, 28, "P")
     put(16, 29, 19, 29, "P")
     g[27][31] = "*"
+    g[21][3] = "*"                      # the warden's drill bit, deep on the west ridge (Gold Teeth fetch)
     return ["".join(r) for r in g]
 
 
@@ -370,6 +401,13 @@ SAFARI_NPCS = [
         "Ranger Fern: No battles in here - your modules do the work. Bait calms them, rocks rile them.",
         "Ranger Fern: Watch your step budget. The PA will call you home when it runs out.",
     ]),
+    # FireRed's Safari Zone secret house (HM03 Surf): the lodge keeper at the reserve's far north-east corner
+    wm._npc("safari-lodge", 33, 2, "#7f9ec9", "#3f4a5a", "Lodge Keeper Marlin", [
+        "Marlin: The warden's lodge - the far end of the reserve. Few walkers make it this far.",
+        "Marlin: You crossed the wetland flats to get here, {name}. Water like that deserves a board.",
+    ], gives="abl_aquaboard",
+        gift_line="Marlin: Anyone who walks this far deserves to ride. Take the Aquaboard Module - "
+                  "the open water between the islands is yours now."),
 ]
 
 AREAS[SAFARI_AREA] = Area(SAFARI_AREA, "Safari Reserve", _safari_rows(), SAFARI_SIGNS, SAFARI_NPCS,
@@ -388,15 +426,20 @@ CHESTS = {
 
 # FRLG-style item balls (layered_room.ItemBall): a pickup lying in the road, face it and confirm.
 ITEM_BALLS = {**kanto.ITEM_BALLS,
-              "safari": [dict(tile=(31, 27), key="safari:ball", loot=(("nanorepair", 2),))]}
+              "safari": [dict(tile=(31, 27), key="safari:ball", loot=(("nanorepair", 2),)),
+                         # FireRed's Gold Teeth: the warden's lost drill bit, deep on the west ridge.
+                         # Returning it to the Safari Gate warden in Vespera earns the Excavator Module.
+                         dict(tile=(3, 21), key="safari:drillbit", loot=(("wardens_drillbit", 1),))]}
 
 # The waterfall tile ('^'): solid rock-water that only the Hydroclimb ability makes walkable (a shortcut
-# column, climbable up and down once the ability is held).  '*' is the item-ball tile.  Both glyphs live
-# in the route legend; the punctuation keeps them clear of every letter the town renderer prop-maps.
+# column, climbable up and down once the ability is held).  '*' is the item-ball tile.  '%' and '&' are
+# the field obstacles (worldmap.CLEARABLE: the Undercutter's saplings, the Shatterer's cinder rocks).
+# The punctuation keeps them clear of every letter the town renderer prop-maps.
 FALLS_TILE = "^"
 
 # The wild places (kanto.py's non-route areas): they may hide one chest of their own.
-PLACE_AREAS = frozenset({"mossmere", "mt_crescent", "hollowgate", "ascent", "seaglass"})
+PLACE_AREAS = frozenset({"mossmere", "mt_crescent", "hollowgate", "ascent", "seaglass",
+                         *kanto.FRLG_CAVES})
 
 
 # ---------------------------------------------------------------------------
@@ -467,7 +510,10 @@ def _reach(rows, w, h, start, solid, blocked=frozenset()):
     return seen
 
 
-ROUTE_LEGEND = "GFgPTurfhSlk" + "sW" + "Qijvz" + "RIVU" + "XnZoCtKdJ" + "BDe" + "Hw" + "^*"
+ROUTE_LEGEND = "GFgPTurfhSlk" + "sW" + "Qijvz" + "RIVU" + "XnZoCtKdJ" + "BDe" + "Hw" + "^*" + "%&"
+
+# the field-obstacle glyphs and their abilities live in worldmap.CLEARABLE (the tile-legend home)
+CLEARABLE = wm.CLEARABLE
 
 
 def validate():
@@ -529,18 +575,19 @@ def validate():
         reach[a.id] = seen
         open_tiles = {(x, y) for y in range(a.h) for x in range(a.w) if a.rows[y][x] not in solid}
         gated = open_tiles - seen
-        assert not gated or any(c == FALLS_TILE for r in a.rows for c in r), \
-            f"{a.id} has unreachable open tiles (no falls to gate them): {sorted(gated)}"
+        has_key_tiles = any(c == FALLS_TILE or c in CLEARABLE for r in a.rows for c in r)
+        assert not gated or has_key_tiles, \
+            f"{a.id} has unreachable open tiles (no falls or clearable obstacles to gate them): {sorted(gated)}"
         if gated:
-            ability_solid = solid - {FALLS_TILE}
+            ability_solid = solid - {FALLS_TILE} - set(CLEARABLE)   # Hydroclimb + cleared saplings / rocks
             ability_seen = set()
             for s in arrivals:
                 ability_seen |= _reach(a.rows, a.w, a.h, s, ability_solid)
             reach_ab[a.id] = ability_seen
-            assert gated <= ability_seen, f"{a.id}: falls-gated tiles unreachable even with Hydroclimb: {sorted(gated)}"
+            assert gated <= ability_seen, f"{a.id}: ability-gated tiles unreachable even with the field abilities: {sorted(gated)}"
             for t in sorted(gated):
                 back = _reach(a.rows, a.w, a.h, t, ability_solid)
-                assert exits & back, f"{a.id} soft-lock (with Hydroclimb): no way back to an exit from {t}"
+                assert exits & back, f"{a.id} soft-lock (with the field abilities): no way back to an exit from {t}"
         assert exits <= seen, f"{a.id}: an exit is not reachable: {sorted(exits - seen)}"
         for t in sorted(seen):
             assert exits & _reach(a.rows, a.w, a.h, t, solid), f"{a.id} soft-lock: no way back to an exit from {t}"

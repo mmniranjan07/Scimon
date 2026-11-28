@@ -38,7 +38,7 @@ from settings import (BIKE_MULT, ENCOUNTER_CHANCE, H, INK, POISON_STEP_PERIOD, R
 from sprites import DIRS, NPC, Player, look_animator, look_for
 import touch
 from ui import is_click, is_confirm, label_chip, panel, render_text, text
-from worldmap import PLAYER_START, building_at_door, BUILDINGS
+from worldmap import CLEARABLE, PLAYER_START, building_at_door, BUILDINGS
 
 
 def pick_encounter(state, area, tile):
@@ -140,6 +140,7 @@ class OverworldScene(Scene):
             spot = tile if tile and self._free(*tile) else AREA_STARTS.get(area, PLAYER_START)
             self.player.place(*spot, facing or "down")
             self.map.sync_state(self.engine.state)        # outdoor loot chests reopen/save correctly
+        self.map.sync_cleared(self.engine.state)          # cleared saplings / rocks stay cleared
         self._sync_location()
 
     # ---- maps ------------------------------------------------------------------------
@@ -183,6 +184,7 @@ class OverworldScene(Scene):
             self._load_npcs()
             self.player.place(*b.interior.spawn, "up")
             self.map.sync_state(self.engine.state)
+            self.map.sync_cleared(self.engine.state)  # cleared saplings / rocks stay cleared
             self._sync_location()
             st = self.engine.state
             if b.id == villain.REVEAL_BUILDING:
@@ -249,6 +251,10 @@ class OverworldScene(Scene):
                 audio.play("select")
                 self.engine.push(DialogueScene(lines))
                 return
+        tile = m.tile_at(fx, fy)
+        if not self.building and tile in CLEARABLE:                  # sapling / cinder rock: cut or crack it
+            self._field_clear(fx, fy, tile)
+            return
         npc = self.npc_at(fx, fy)
         if npc and npc.require_stamps and len(self.engine.state.stamps) < npc.require_stamps:
             audio.play("deny")
@@ -262,6 +268,18 @@ class OverworldScene(Scene):
         if npc:
             npc.face(_OPPOSITE[p.facing])
             audio.play("select")
+            if npc.wild_battle:
+                st = self.engine.state
+                if npc.wild_flag and npc.wild_flag in st.story:
+                    self.engine.push(DialogueScene(list(npc.post) or list(npc.lines)))
+                    return
+                def _guardian(n=npc):
+                    def _flag(res, nn=n):
+                        if nn.wild_flag and res["outcome"] in ("win", "caught"):
+                            st.story.add(nn.wild_flag)
+                    self.start_wild_battle(n.wild_battle[0], n.wild_battle[1], on_done=_flag)
+                self.engine.push(DialogueScene(list(npc.lines), on_done=_guardian))
+                return
             if npc.trainer_battle and npc.id in self.engine.state.beaten_trainers:
                 if npc.rematch:                           # a beaten rematchable trainer offers a new battle
                     self._offer_rematch(npc)
@@ -346,6 +364,8 @@ class OverworldScene(Scene):
         st = self.engine.state
         if npc.gives and not st.qty(npc.gives) and abilities.gate_met(st, npc.gate):
             st.add_item(npc.gives, 1)
+            if getattr(npc, "takes", None):       # the fetch's token comes back (the Gold Teeth rule)
+                st.remove_item(npc.takes, 1)
             for ability_id in abilities.sync_from_items(st):
                 self.engine.toast.show(f"{abilities.ABILITIES[ability_id]['name']} unlocked!", 2.6)
             audio.play("heal")
@@ -408,15 +428,16 @@ class OverworldScene(Scene):
         self.engine.push(InventoryScene())
 
     # ---- battles ----------------------------------------------------------------------------
-    def start_wild_battle(self, species_id, level):
+    def start_wild_battle(self, species_id, level, on_done=None):
         st = self.engine.state
         enemy = create_scimon(species_id, level)
         b = new_battle(st.party, enemy, st.battle_bag(), st.battle_modules())
         bg = BG_FOR_AREA.get(getattr(self.map, "area", "overworld"), 1)
+        done = (lambda res: (self.end_wild_battle(res), on_done(res))) if on_done else self.end_wild_battle
         if st.safari:                                     # in the reserve: modules, bait and rocks only
-            scene = SafariBattleScene(b, self.end_wild_battle, st.safari, bg=bg)
+            scene = SafariBattleScene(b, done, st.safari, bg=bg)
         else:
-            scene = BattleScene(b, self.end_wild_battle, bg=bg)
+            scene = BattleScene(b, done, bg=bg)
         audio.play("capture")
         self.engine.fade_to(lambda: self.engine.push(scene), color=(255, 255, 255))
 
@@ -496,6 +517,7 @@ class OverworldScene(Scene):
         self._load_npcs()
         self.player.place(*healer["tile"], healer["facing"])
         self.map.sync_state(self.engine.state)
+        self.map.sync_cleared(self.engine.state)      # cleared saplings / rocks stay cleared
         self._sync_location()
         self.engine.toast.show(f"Your team was knocked offline... You hurried back to {healer['name']}.", 3.2)
 
@@ -883,6 +905,26 @@ class OverworldScene(Scene):
         else:
             self.engine.toast.show("Not even a nibble...", 1.6)
 
+    def _field_clear(self, fx, fy, tile):
+        """Face a field obstacle (a sapling or cracked cinder rock -- FireRed's cuttable trees / smash
+        rocks): with the matching ability and party type it is cleared for good (saved like a chest);
+        without it, a hint.  FireRed's Cut / Rock Smash, on the overworld."""
+        st = self.engine.state
+        ability = CLEARABLE[tile]
+        if not abilities.can_use(st, ability):
+            ab = abilities.ABILITIES[ability]
+            self.engine.toast.show(f"A {ab['req_type']}-type Scimon with the {ab['name']} could clear this.",
+                                   2.6)
+            audio.play("deny")
+            return
+        st.clear_obstacle(self.map.area, fx, fy)
+        abilities.sync_from_items(st)
+        self.map.sync_cleared(st)
+        audio.play("heal" if tile == "%" else "select")
+        lines = ["Your Scimon sweeps the sapling aside - the way is open!" if tile == "%"
+                 else "The cinder rock shatters - the way is open!"]
+        self.engine.push(DialogueScene(lines))
+
     def _sync_abilities(self):
         """Update map walkability and party checks from the current field abilities."""
         abilities.sync_from_items(self.engine.state)   # self-heal: any module in the bag unlocks its ability
@@ -1027,13 +1069,8 @@ class OverworldScene(Scene):
         if st.qty("banditticket"):
             st.remove_item("banditticket", 1)
         st.add_item("mastersticket", 1)
-        if not st.qty("abl_aquaboard"):
-            st.add_item("abl_aquaboard", 1)          # FRLG's Surf moment: the milestone itself hands it over
-            abilities.sync_from_items(st)
         self._swap_nooks_to_kael()
         lines = [ln.replace("{name}", st.name) for ln in villain.BOSS_WIN_LINES + villain.KAEL_ARRIVAL]
-        lines.append("In the wreckage you find Cush's contingency bag - inside, the Aquaboard Module, "
-                     "labelled 'for the researcher who finishes this'. Water travel is yours now.")
         self.engine.push(DialogueScene(lines))
 
     def _kael_def(self, d):

@@ -47,7 +47,12 @@ LEDGE_DOWN = "l"                                 # one-way ledge: hop DOWN over 
 # Solid scenery letters shared by every outdoor area (town + routes/places, see routes.py):
 #   X loot chest   n cinder rock   o lava pool   Z monument   C moon crystal   t tunnel beam   K garden arch
 #   d mooring post   J lighthouse (2x2 footprint, prop drawn from its top-left tile)
-OVERWORLD_SOLID = set("TWwBhkHfcbNMOxyYSmauqrQijvlL" "XnZoctKdJ" "^*")
+OVERWORLD_SOLID = set("TWwBhkHfcbNMOxyYSmauqrQijvlL" "XnZoctKdJ" "^*" "%&")
+# Field obstacles: solid until the matching field ability clears them, permanently (saved in
+# state.cleared).  '%' saplings fall to the Undercutter (Botanic), '&' cracked cinder rocks to
+# the Shatterer (Geologic) -- FireRed's cuttable trees and smashable rocks.  The punctuation
+# glyphs keep them clear of every letter the town renderer prop-maps (same trick as '^' / '*').
+CLEARABLE = {"%": "undercutter", "&": "shatterer"}
 INTERIOR_SOLID = set("#CSMKbp@ ")
 PLAYER_START = (38, 5)
 
@@ -80,17 +85,22 @@ POND_REGIONS = _water_regions()
 
 # --------------------------------------------------------------------------- NPCs
 def _npc(id, x, y, color, hair, name, lines, heals=False, service=None, gives=None, look=None,
-         gate=None, gift_line=None, gate_hint=None, require_stamps=None, stamp_locked=(), aside=None):
+          gate=None, gift_line=None, gate_hint=None, require_stamps=None, stamp_locked=(), aside=None,
+          wild_battle=None, wild_flag=None, post=(), takes=None):
     """`gives`: item id this NPC hands over the first time the player talks to them and lacks it (Town Pass,
-    field modules, fishing rods).  `gate` restricts the handover: "flag:<story flag>" (a story milestone) or
-    "dex:<n>" (n Sci-Mon captured -- FireRed's 10-dex Flash gate); `gift_line` is spoken while handing a
-    non-pass gift over, `gate_hint` while the gate is still locked.  `require_stamps`: a badge-gate guard
-    (FireRed's Route 23 checkpoint) -- they refuse passage (`stamp_locked` lines) until the player holds that
-    many gym stamps, then step `aside` (Fern's gate-guard mechanic).  `look`: an explicit MPW look code
-    (see sprites.make_look); None = the stable per-id look."""
+    field modules, fishing rods).  `gate` restricts the handover: a string or tuple of strings, each
+    "flag:<story flag>" (a story milestone), "dex:<n>" (n Sci-Mon captured -- FireRed's 10-dex Flash gate),
+    "stamps:<n>" (n gym stamps) or "item:<id>" (the Pack holds the item -- the Drill Bit fetch, FireRed's
+    Gold Teeth); `gift_line` is spoken while handing a non-pass gift over, `gate_hint` while the gate is
+    still locked, `takes` (item id) is consumed when the gift fires (the fetch's return).  `require_stamps`:
+    a badge-gate guard (FireRed's Route 23 checkpoint) -- they refuse passage (`stamp_locked` lines) until
+    the player holds that many gym stamps, then step `aside` (Fern's gate-guard mechanic).  `look`: an
+    explicit MPW look code (see sprites.make_look); None = the stable per-id look."""
     d = dict(id=id, x=x, y=y, color=color, hair=hair, name=name, lines=lines, heals=heals, service=service,
-             gives=gives, gate=gate, gift_line=gift_line, gate_hint=gate_hint,
-             require_stamps=require_stamps, stamp_locked=list(stamp_locked), aside=aside)
+              gives=gives, gate=gate, gift_line=gift_line, gate_hint=gate_hint, takes=takes,
+              require_stamps=require_stamps, stamp_locked=list(stamp_locked), aside=aside,
+              wild_battle=tuple(wild_battle) if wild_battle else None, wild_flag=wild_flag,
+              post=list(post))
     if look is not None:
         d["look"] = look
     return d
@@ -120,11 +130,9 @@ NPCS = [
         "Prof. Venn: Wild Scimons roam the tall grass by the Farms.",
         "Prof. Venn: Step into it to trigger an encounter.",
         "Prof. Venn: Come see me anytime, {name} - I'll restore your Scimons to full.",
-    ], heals=True, gives="abl_lumen", gate="dex:10",
-        gift_line="Prof. Venn: Ten distinct entries in your Scanner - remarkable! As promised, "
-                  "your lamp array is calibrated. Take the Lumen Module.",
-        gate_hint="Prof. Venn: Your Scanner's lamp array stays dark until it has logged ten distinct "
-                  "Sci-Mon. The tall grass will fill it quickly."),
+        "Prof. Venn: My aide staffs the Route 2 gate up north - once your Scanner logs ten entries, "
+        "she has a calibration gift for you.",
+    ], heals=True),
     _npc("kael", 23, 9, "#c96a4a", "#5a3a2a", "Kael", [
         "Kael: So the professor gave you a Scimon too, {name}?",
         "Kael: Weaken a wild one, lower its Stability,",

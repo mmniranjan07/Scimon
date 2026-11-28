@@ -157,6 +157,8 @@ def draw_ground(s, rows, draw_old_tile, habitats=None):
                 s.blit(tile(f"crop_{_crop_kind(x, y)}_{(x + y) % 2}"), (sx, sy))
             elif t == "^":                                   # waterfall column: the full tile-art delegate
                 draw_old_tile(s, "^", sx, sy, x, y, rows)
+            elif t in "%&":                                  # sapling / cracked cinder rock (field obstacles)
+                draw_old_tile(s, t, sx, sy, x, y, rows)
             else:
                 _lawn(s, x, y, False, hb)
             if t in "Pp":                                             # kerbs where the road meets the lawn

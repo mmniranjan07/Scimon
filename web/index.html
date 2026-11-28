@@ -83,6 +83,13 @@ h2::before{content:"";width:14px;height:14px;background:var(--orange);border:3px
 .cell img{height:64px;width:auto;max-width:88%;object-fit:contain;image-rendering:pixelated}
 .cell small{font:8px/1.3 var(--px)}
 .cell .no{font:8px var(--px);color:var(--teal)}
+.dexcol{min-width:0}
+.pager{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.pager button{all:unset;box-sizing:border-box;cursor:pointer;font:9px var(--px);color:var(--cream);background:var(--teal);border:2px solid var(--ink);border-radius:3px;padding:7px 8px 6px;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.pager button:hover{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.pager button[aria-current=true]{background:var(--gold);color:var(--ink);transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+.pager button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pager .plbl{font:8px var(--px);color:var(--cream2);margin-right:4px}
 .detail{padding:20px;display:flex;flex-direction:column;gap:12px;position:sticky;top:16px}
 .detail .top{display:flex;justify-content:space-between;align-items:center;font:10px var(--px);color:var(--teal)}
 .detail .stage{height:190px;display:flex;align-items:flex-end;justify-content:center;border:3px solid var(--ink);border-radius:3px;background:linear-gradient(#cfe7c4 0 62%,#a9cf8f 62%);padding:10px;position:relative;overflow:hidden}
@@ -172,7 +179,7 @@ body.playing .cbar>span{display:none}
         <div class="poster" id="poster">
           <div class="mons" id="posterMons"></div>
           <h2>READY?</h2>
-          <p>Runs in your browser. First load downloads about a minute of game data, so hang tight.</p>
+          <p>Runs in your browser. First load downloads about half a minute of game data, so hang tight.</p>
           <button class="btn" id="start" type="button">▶ START GAME</button>
         </div>
       </div>
@@ -192,7 +199,7 @@ body.playing .cbar>span{display:none}
     <span class="dexcount" id="count"></span>
   </div>
   <div class="dex">
-    <div class="dexlist" id="dexlist"></div>
+    <div class="dexcol"><div class="dexlist" id="dexlist"></div><nav class="pager" id="pager" aria-label="Database pages"></nav></div>
     <div class="panel detail" id="detail" aria-live="polite"></div>
   </div>
 
@@ -279,8 +286,8 @@ body.playing .cbar>span{display:none}
       '<h3>'+esc(f.name).toUpperCase()+'</h3><div class="cls">'+esc(m.cls)+'</div><div>'+chips(m)+'</div><p class="d">'+esc(m.d)+'</p>'+stats(m)+'</article>'}).join("");
   grow($("#starters"));
 
-  /* database: searchable, type-filterable, every form with a flip to its rear view */
-  var cur=null,side="front";
+  /* database: searchable, type-filterable, paginated 18 per page, every form with a flip to its rear view */
+  var cur=null,side="front",PER_PAGE=18,page=1;
   $("#tf").innerHTML='<option value="">all types</option>'+TYP.map(function(t){return '<option value="'+t+'">'+t+'</option>'}).join("");
   function matches(m){
     var q=$("#q").value.trim().toLowerCase();
@@ -289,11 +296,30 @@ body.playing .cbar>span{display:none}
     if(t&&m.t.indexOf(t)<0)return false;
     return true;
   }
+  function pageCount(n){return Math.max(1,Math.ceil(n/PER_PAGE))}
+  function renderPager(total){
+    var pages=pageCount(total),p=$("#pager");
+    if(pages<2){p.innerHTML="";return}
+    var out=['<span class="plbl">PAGE '+page+' / '+pages+'</span>'];
+    if(page>1)out.push('<button type="button" data-p="'+(page-1)+'" aria-label="Previous page">◀</button>');
+    for(var i=1;i<=pages;i++)out.push('<button type="button" data-p="'+i+'" aria-current='+(i===page)+'>'+i+'</button>');
+    if(page<pages)out.push('<button type="button" data-p="'+(page+1)+'" aria-label="Next page">▶</button>');
+    p.innerHTML=out.join("");
+  }
   function renderList(){
-    var rows=DEX.filter(matches);
-    $("#dexlist").innerHTML=rows.map(function(m){
+    var rows=DEX.filter(matches),total=rows.length;
+    if(page>pageCount(total))page=pageCount(total);
+    var slice=rows.slice((page-1)*PER_PAGE,page*PER_PAGE);
+    $("#dexlist").innerHTML=slice.map(function(m){
       return '<button class="cell" type="button" data-id="'+m.id+'" aria-pressed="'+(m.id===cur)+'"><span class="no">No.'+pad(m.no)+'</span><img src="'+IMG[m.id+"-front"]+'" alt="" loading="lazy"><small>'+esc(m.name).toUpperCase()+'</small></button>'}).join("");
-    $("#count").textContent=rows.length+" / "+DEX.length;
+    $("#count").textContent=total+" / "+DEX.length;
+    renderPager(total);
+  }
+  function gotoPage(p){
+    page=p;
+    renderList();
+    var list=document.querySelector(".dexbar");
+    if(list)list.scrollIntoView({behavior:"smooth",block:"nearest"});
   }
   function show(id){
     cur=id;side="front";var m=byId(id);
@@ -313,8 +339,9 @@ body.playing .cbar>span{display:none}
       $("#dimg").src=IMG[cur+"-"+side];
       $("#flip").textContent=side==="front"?"↻ VIEW REAR":"↻ VIEW FRONT"});
   }
-  $("#q").addEventListener("input",renderList);
-  $("#tf").addEventListener("change",renderList);
+  $("#q").addEventListener("input",function(){page=1;renderList()});
+  $("#tf").addEventListener("change",function(){page=1;renderList()});
+  $("#pager").addEventListener("click",function(e){var b=e.target.closest("button[data-p]");if(b)gotoPage(+b.dataset.p)});
   $("#dexlist").addEventListener("click",function(e){var c=e.target.closest(".cell");if(c)show(c.dataset.id)});
   renderList();
   show("florabot");

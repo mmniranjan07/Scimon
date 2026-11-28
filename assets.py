@@ -178,21 +178,45 @@ def font(kind, size):
     return f
 
 
-def preload_steps():
-    """Yield (done, total) after each asset, so a caller can draw a progress bar between loads
-    (the browser build needs that: one long blocking call would leave the canvas blank)."""
-    jobs = []
-    for folder in ("scimon", "mpw/buildings", "mpw/trees", "mpw/ow", "mpw/ui", "mpw/fx", "mpw/bg", "tiles/nature", "tiles/hitech", "tiles/res", "interiors", "town", "items"):
+# preload sections: "core" is everything the title screen and the overworld need up front;
+# "dex" is the 654 Scimon views, which the browser build decodes in the background while
+# you play (they are loaded on first use anyway -- image() caches on demand).
+CORE_FOLDERS = ("mpw/buildings", "mpw/trees", "mpw/ow", "mpw/ui", "mpw/fx", "mpw/bg",
+                "tiles/nature", "tiles/hitech", "tiles/res", "interiors", "town", "items")
+DEX_FOLDERS = ("scimon",)
+
+
+def asset_jobs(sections=("core", "dex")):
+    """Yield every preload job ((is_font, ref)) for the requested sections, in load order.
+    `sections` picks which folders: "core" is the overworld / UI art and fonts, "dex" is the
+    Scimon sprite art (decoded on demand too, so the browser build can drain it in the
+    background while the game already runs)."""
+    for folder in CORE_FOLDERS + DEX_FOLDERS:
+        if ("core" if folder in CORE_FOLDERS else "dex") not in sections:
+            continue
         full = safe_path(folder, directory=True)
         for name in sorted(os.listdir(full)):
             if name.lower().endswith(".png"):
-                jobs.append((False, f"{folder}/{name}"))
+                yield (False, f"{folder}/{name}")
     for kind, sizes in (("display", (8, 16, 24, 32, 48, 64)), ("body", (16, 20, 24, 28, 32, 40, 48)),
                         ("ui", (12, 13, 14, 15, 18)), ("ui_b", (12, 13, 15, 18))):
         for s in sizes:
-            jobs.append((True, (kind, s)))
-    for n, (is_font, ref) in enumerate(jobs, 1):
-        font(*ref) if is_font else image(ref)
+            yield (True, (kind, s))
+
+
+def load_job(job):
+    """Process one asset_jobs() job tuple ((is_font, ref))."""
+    is_font, ref = job
+    font(*ref) if is_font else image(ref)
+
+
+def preload_steps(sections=("core", "dex")):
+    """Load assets in small steps, yielding (done, total) after each so a caller can draw a
+    progress bar between loads (the browser build needs that: one long blocking call would
+    leave the canvas blank)."""
+    jobs = list(asset_jobs(sections))
+    for n, job in enumerate(jobs, 1):
+        load_job(job)
         yield n, len(jobs)
 
 

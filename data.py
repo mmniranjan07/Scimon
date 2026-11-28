@@ -728,6 +728,19 @@ CATALOG["abl_excavator"] = ItemDef("abl_excavator", "Excavator Module", "EX",
 CATALOG["abl_hydroclimb"] = ItemDef("abl_hydroclimb", "Hydroclimb Module", "HC",
                                     "A field module. Scale rushing water with a Hydro-type Scimon.",
                                     "#4fae9a", "key", permanent=True)
+CATALOG["abl_undercutter"] = ItemDef("abl_undercutter", "Undercutter Module", "UC",
+                                     "A field module. Clear saplings blocking the road with a Botanic-type Scimon.",
+                                     "#5aa63f", "key", permanent=True)
+CATALOG["abl_shatterer"] = ItemDef("abl_shatterer", "Shatterer Module", "SR",
+                                   "A field module. Crack cinder rocks with a Geologic-type Scimon.",
+                                   "#e0592f", "key", permanent=True)
+
+# the Safari Reserve fetch token: the gate warden's lost drill bit (FireRed's Gold Teeth).
+# Returning it to the warden is what earns the Excavator Module.
+CATALOG["wardens_drillbit"] = ItemDef("wardens_drillbit", "Warden's Drill Bit", "WB",
+                                      "A heavy drill bit, caked in reserve clay. The Safari Gate warden "
+                                      "lost it somewhere in the reserve's highland ridge.", "#a98150", "key",
+                                      permanent=True)
 
 # --------------------------------------------------------------------------- the Corrupt Bandits (story)
 # Items the villain arc hands out.  The Shadow Module is never obtainable - it appears in cutscenes only.

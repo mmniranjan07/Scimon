@@ -73,24 +73,29 @@ It is drawn procedurally (`townview._draw_ledges`), the rule lives in `TileMap.l
 `routes.validate()` understands the hop, so it also fails the build if a ledge could trap the player with no way back to the exit.
 
 ## Field abilities & fishing (the FireRed HM model)
-Six field abilities replace FireRed's HMs, each unlocked at the same kind of milestone FireRed uses, tracked durably in the save
-(`state.abilities` + the module key item; `abilities.sync_from_items` re-derives one from the other, so old saves migrate):
+Seven field abilities replace FireRed's HMs, awarded in FireRed's exact walkthrough order (Cut → Flash → Fly → Surf → Strength →
+Rock Smash → Waterfall), each unlocked at the same kind of milestone FireRed uses, tracked durably in the save (`state.abilities` +
+the module key item; `abilities.sync_from_items` re-derives one from the other, so old saves migrate):
 
-| Ability | FireRed analogue | Unlocked by |
-|---|---|---|
-| **Lumen** | HM05 Flash (Oak's aide, 10-dex gate) | Prof. Venn, once the Sci-Dex holds 10 species |
-| **Aerolift** | HM02 Fly (a route gate) | Leader Fern, with the Green Stamp (press **F** to fast-travel to visited rest points) |
-| **Aquaboard** | HM03 Surf (a story milestone) | The boss-victory aftermath - walk onto water tiles with a Hydro Scimon; open water has its own encounter pool |
-| **Excavator** | HM04 Strength (a fetch sidequest) | The Route 4 supply chest (press **G** in a cave to tunnel back to its mouth) |
-| **Hydroclimb** | HM07 Waterfall (an item ball in a postgame place) | The item ball on the Ascent Road - the falls it opens are a shortcut into a sealed pocket with its own chest |
-| **Probe/Field/Deep Rod** | FireRed's rod tiers | Fisher Ora (Epidimy), a fisherman on Route 12, a fisherman on Route 20 |
+| # | Ability | FireRed analogue | Unlocked by |
+|---|---|---|---|
+| 1 | **Undercutter** | HM01 Cut (the S.S. Anne captain) | Captain Brie, aboard the survey vessel at Emberport's pier, once three stamps are earned - her Botanic module clears the sapling blocking the Gym door and the sapling pockets on the routes |
+| 2 | **Lumen** | HM05 Flash (Oak's aide, Route 2 gate house, 10 caught) | Aide Liana in the Route 2 Forest Gate hut, once the Sci-Dex holds 10 species **and** the Undercutter is held (FireRed's S.S. Anne → Diglett's Cave backtrack, made deterministic) |
+| 3 | **Aerolift** | HM02 Fly (the Route 16 gate girl, post-Rainbow) | Attendant Skye in the Route 16 Verdance Gate hut, once five stamps are earned (press **F** to fast-travel to visited rest points) |
+| 4 | **Aquaboard** | HM03 Surf (the Safari Zone secret house) | Lodge Keeper Marlin at the far corner of the Vespera Safari Reserve - walk onto water tiles with a Hydro Scimon; open water has its own encounter pool |
+| 5 | **Excavator** | HM04 Strength (the Warden's Gold Teeth fetch) | The Drill Bit item ball deep on the reserve's west ridge, returned to Warden Bramble at the Vespera Safari Gate (press **G** in a cave to tunnel back to its mouth) |
+| 6 | **Shatterer** | HM06 Rock Smash (an old man on Kindle Road, postgame) | Keeper Lann in his crater nook on Route 20's volcanic shore, once all eight stamps are earned - his Geologic module cracks the cinder rocks sealing the Route 20 item pockets |
+| 7 | **Hydroclimb** | HM07 Waterfall (an item ball in a postgame place) | The item ball on the Ascent Road - the falls it opens are a shortcut into a sealed pocket with its own chest |
+| - | **Probe/Field/Deep Rod** | FireRed's rod tiers | Fisher Ora (Epidimy), a fisherman on Route 12, a fisherman on Route 20 |
 
 Every ability also needs a party Sci-Mon of its required type (Hydro boards water, Radiant lights caves, ...), like needing a
-mon that can learn the HM. **Fishing** is active: face any water tile and press confirm to cast (bobber, short wait, ~70% bite);
+mon that can learn the HM. **Field obstacles** (`%` saplings, `&` cracked cinder rocks) are cleared permanently, exactly like
+FireRed's cut trees and smash rocks - the clearing is saved in the savegame (`state.cleared`), so the way stays open.
+**Fishing** is active: face any water tile and press confirm to cast (bobber, short wait, ~70% bite);
 the rod's tier decides the level range, and fishing needs only a rod - never the Aquaboard. Cave places (Mt. Crescent, Hollowgate,
 the Ascent) sit in darkness; Lumen widens the light around the player (FireRed's Flash, without blocking progress).
-`routes.validate()` carries a second reachability pass that treats the falls as walkable, so the pocket behind them can never
-soft-lock, and the chest rule now allows one town, one route and one wild place to hide a chest.
+`routes.validate()` carries a second reachability pass that treats the falls and the clearable obstacles as walkable, so no
+ability-gated pocket can ever soft-lock, and the chest rule now allows one town, one route and one wild place to hide a chest.
 
 ## IVs and EVs (Gen 3 rules, this build)
 Every Scimon is born with an **Individual Value (IV, 0-31)** in each of the seven stats - the born
@@ -293,6 +298,14 @@ building's interior or a surf channel, the game's border gates carve the road th
 beside it); where FireRed's one-way ledges would seal a pocket for good, small stair-gap connectors keep every
 tile reachable. Pass `rows=` to `kanto.Route` to hand-draw a map -- gate positions are derived from the drawn
 rims and written back into each entry's `ends`, so geography and the link graph can never disagree.
+* **Cave floors** (`tools/extract_frlg_caves.py` -> `cave_maps.py`, 35 maps): Mt. Moon B1F/B2F, Rock Tunnel B1F,
+  Seafoam Islands B1F-B4F, Victory Road 2F/3F, Diglett's Cave, Cerulean Cave 1F/2F/B1F, Rocket Hideout B1F-B4F,
+  Silph Co. 1F-11F, Pokémon Mansion 1F/2F/3F/B1F, Power Plant and both Underground Paths are decoded the same way
+  and added as separate `kanto.Route` areas chained between their FRLG neighbours. Each floor is dark (Excavator
+  escape), has its own habitat zone/level band, one FRLG-style item ball on a recovered walkable tile, and the
+  signature bosses (Articuno/Zapdos/Mewtwo/Moltres analogues and the Silph Co. warden) wait as one-off wild
+  guardians. Regenerate with `python tools/extract_frlg_caves.py` (set `FRLG_ROOT` if the decomp is elsewhere).
+  Test: `python tests/caves.py`.
 * **New landmark buildings** (`tools/town_network_art.py`): `bld_tower` (Dusklight's Monument Tower, Aurum's
   Spire), `bld_museum` (Stonreach's Museum of Science), `bld_deptstore` (Verdance's Grand Mart - extended stock),
   `bld_gatehouse` (route guard huts), `bld_mansion` (Cinderfall's Old Mansion), plus the Research Lab (Astrion
@@ -479,7 +492,8 @@ and `assets/scimon` (monster sprites) yourself or have the right to share them.
     python tests/smoke.py   # title -> wake -> professor briefing -> starter -> rival battle
     python tests/play.py    # battle, collision, doors, shop, pack, database, capture
     python tests/specimens.py # 109 species: data, art, biome rules, per-area encounter tables
-    python tests/network.py # the 42-area network: render + walk-through + hidden chests + healer fallback
+    python tests/network.py # the area network: render + walk-through + hidden chests + healer fallback
+    python tests/caves.py   # 35 FRLG cave floors: links, zones, darkness, item balls + guardians
     python tests/qol.py     # repels, cycle rig, exp coupler, vitamins, vs. scanner, nicknames, held gear
     python tests/eviv.py    # IVs, the Gen 3 stat formula, effort yields + caps, serum cap, migration
     python tests/daycare.py # the Day-Care: compat, deposit guards, costs, eggs + hatching, saves
