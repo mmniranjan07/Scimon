@@ -20,7 +20,7 @@ W, H = 32, 29
 FOREST_Y = 25                      # rows from here down are the southern forest (with the Route 1 road cut through it)
 FOUNTAIN_REGION = (12, 11, 5, 3)   # the fountain pond (x, y, w, h in tiles): the only water with a jet
 CHEST = (1, 12)                    # a hidden supply chest in the nook behind the west lake (routes.CHESTS)
-LEGEND = "GFPALDTwhBSbureX"        # every letter the grid may contain (validated below; e = walk-behind row)
+LEGEND = "GFPALDTwhBSbureX%"       # every letter the grid may contain (validated below; e = walk-behind row)
 SOLID = set("TwhBSburX")
 
 # arrival tiles: one step inside the map from the road that links to Route 1 (x 6..9 on both sides)
@@ -72,6 +72,10 @@ def _build():
     rect(18, 8, 29, 9, "P")
     rect(27, 6, 27, 7, "P")                               # to the Scimon Center door
     rect(10, 22, 19, 22, "P")                             # forecourt of Corinne's house and the mart
+    rect(11, 20, 11, 21, "P")                             # Corinne's door walk (the High Street to the forecourt)
+    rect(21, 16, 21, 16, "P")                             # Hall doorstep widen onto the High Street
+    rect(25, 14, 25, 14, "P")                             # cottages' shared walk off the High Street
+    rect(29, 14, 29, 14, "P")
 
     # water
     spans({13: (2, 4), 14: (2, 5), 15: (2, 5), 16: (2, 5), 17: (2, 5), 18: (3, 5), 19: (3, 4)}, "w")   # west lake
@@ -89,11 +93,21 @@ def _build():
     rect(14, 2, 17, 6, "T")                               # the grove north of the fountain (also seals the pocket beside the gym)
     rect(28, 16, 30, 21, "T")
     put(((27, 18), (27, 19), (27, 20), (28, 22), (29, 22), (30, 22)), "T")
+    put(((20, 7), (5, 17), (10, 25 - 3), (23, 23), (24, 23), (2, 23)), "T")
     put(((10, 12), (13, 18), (27, 17), (30, 12), (22, 16), (9, 20)), "u")
-    put(((9, 16), (23, 16), (3, 6), (5, 9), (31 - 3, 12)), "F")
-    put(((6, 9), (9, 9), (1, 7), (17, 14), (12, 14), (24, 9), (22, 14), (26, 14), (30, 8)), "L", only="GPF")  # lamp posts
-    g[12][5] = "b"                                        # benches
+    put(((5, 12), (19, 12), (13, 16), (2, 14)), "u")
+    # flower beds framing the fountain plaza and the High Street's kerbs
+    put(((10, 13), (17, 13), (10, 16), (18, 16), (23, 16), (28, 16), (4, 16), (4, 13)), "F")
+    put(((3, 6), (5, 9), (28, 9), (2, 9), (11, 8 - 2), (24, 10)), "F")
+    put(((6, 16), (25, 16), (9, 23), (18, 23)), "F")
+    # lamp posts: along the High Street, at the fountain plaza corners, the forecourt and the lane heads
+    put(((6, 9), (9, 9), (1, 7), (17, 14), (12, 14), (24, 9), (22, 14), (26, 14), (30, 8)), "L", only="GPF")
+    put(((4, 14), (30, 14), (10, 21), (20, 21), (5, 16), (27, 10)), "L", only="GPF")
+    g[12][5] = "b"                                        # benches: fountain-side and lakeside
     g[18][6] = "b"
+    g[13][10] = "b"
+    g[16][19] = "b"
+    g[23][9] = "b"
     for (x, y) in SIGNS:
         if (x, y) != CAVE:
             g[y][x] = "S"
@@ -103,6 +117,10 @@ def _build():
     # west through the southern forest (Route 22)
     rect(NORTH_GATE_X[0], 0, NORTH_GATE_X[-1], 1, "P")
     rect(0, WEST_GATE_Y[0], 6, WEST_GATE_Y[-1], "P")
+    # two saplings (FireRed's Viridian cut trees): one beside the gym approach, one in the south-west
+    # (the Undercutter clears them - see worldmap.CLEARABLE)
+    g[8][15] = "%"
+    g[21][10] = "%"
     return ["".join(r) for r in g]
 
 

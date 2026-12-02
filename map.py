@@ -230,6 +230,15 @@ def draw_overworld_tile(surf, t, sx, sy, mx, my, rows, habitat=None):
         R("#2a2622", 9, 8, 1, 5)
         R("#2a2622", 7, 9, 1, 4)
         R("#e06838" if h > 0.5 else "#f0a03a", 11, 9, 1, 1)
+    elif t == ";":                                       # floor rubble: the Excavator's burrow-through pile
+        surf.blit(base, (sx, sy))
+        R("#5a5248", 2, 8, 12, 6)                        # the mound
+        R("#6e665b", 2, 8, 12, 2)
+        R("#847b6f", 4, 6, 4, 3)                         # the top boulders
+        R("#998f82", 9, 5, 5, 4)
+        R("#3f3a33", 3, 13, 10, 2)                       # the shadowed base
+        R("#2e2a25", 5 + int(h * 3), 9, 2, 2)            # the dig burrow (the Excavator's way through)
+        R("#25221e", 7 + int(h * 2), 11, 2, 1)
     # T trees are drawn in a later pass (they overhang neighbouring tiles); B/D stay plain grass.
 
 

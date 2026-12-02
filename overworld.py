@@ -952,6 +952,7 @@ class OverworldScene(Scene):
         self.map.sync_cleared(st)
         audio.play("heal" if tile == "%" else "select")
         lines = ["Your Scimon sweeps the sapling aside - the way is open!" if tile == "%"
+                 else "The rubble collapses into a burrow - the way is open!" if tile == ";"
                  else "The cinder rock shatters - the way is open!"]
         self.engine.push(DialogueScene(lines))
 
@@ -1149,7 +1150,8 @@ class OverworldScene(Scene):
             pygame.draw.circle(surf, (208, 74, 62), (cx, cy), 2)
         m.draw_top(surf, cam, self.t)
         if getattr(m, "dark", False) and not self.building:   # cave darkness: Lumen widens the light
-            radius = 300 if abilities.can_use(self.engine.state, "lumen") else 140
+            # FireRed's Flash gate: the Hollowgate floors are pitch-dark without the Lumen Flare
+            radius = 300 if abilities.can_use(self.engine.state, "lumen") else 90
             sheet = _dark_sheet(radius)
             pc = self.player.rect.center
             surf.blit(sheet, (pc[0] - cam.x - sheet.get_width() // 2,

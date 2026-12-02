@@ -301,6 +301,7 @@ class NPC(Character):
         self.heals, self.service = d.get("heals", False), d.get("service")
         self.gives = d.get("gives")                    # key item handed over on first talk (Town Pass)
         self.gate = d.get("gate")                      # grant gate: "flag:<story flag>" or "dex:<n>" (abilities.gate_met)
+        self.takes = d.get("takes")                    # a fetch token consumed as the gift fires (the Gold Teeth rule)
         self.gift_line = d.get("gift_line")            # the line spoken while handing over a non-pass gift
         self.gate_hint = d.get("gate_hint")            # the line spoken while the gate is still locked
         self.require_stamps = d.get("require_stamps")  # badge-gate guard: refuses passage below this stamp count

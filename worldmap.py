@@ -47,12 +47,13 @@ LEDGE_DOWN = "l"                                 # one-way ledge: hop DOWN over 
 # Solid scenery letters shared by every outdoor area (town + routes/places, see routes.py):
 #   X loot chest   n cinder rock   o lava pool   Z monument   C moon crystal   t tunnel beam   K garden arch
 #   d mooring post   J lighthouse (2x2 footprint, prop drawn from its top-left tile)
-OVERWORLD_SOLID = set("TWwBhkHfcbNMOxyYSmauqrQijvlL" "XnZoctKdJ" "^*" "%&")
+OVERWORLD_SOLID = set("TWwBhkHfcbNMOxyYSmauqrQijvl" "XnZoctKdJ" "^*" "%&" ";")
 # Field obstacles: solid until the matching field ability clears them, permanently (saved in
 # state.cleared).  '%' saplings fall to the Undercutter (Botanic), '&' cracked cinder rocks to
-# the Shatterer (Geologic) -- FireRed's cuttable trees and smashable rocks.  The punctuation
-# glyphs keep them clear of every letter the town renderer prop-maps (same trick as '^' / '*').
-CLEARABLE = {"%": "undercutter", "&": "shatterer"}
+# the Shatterer (Geologic), ';' floor rubble to the Excavator's burrow (Geologic) -- FireRed's
+# cuttable trees, smashable rocks and Strength boulders.  The punctuation glyphs keep them clear
+# of every letter the town renderer prop-maps (same trick as '^' / '*').
+CLEARABLE = {"%": "undercutter", "&": "shatterer", ";": "excavator"}
 INTERIOR_SOLID = set("#CSMKbp@ ")
 PLAYER_START = (38, 5)
 

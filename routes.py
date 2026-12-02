@@ -147,10 +147,11 @@ ZONE_TABLE = {
     "route18": [("meadow", "g", None)],
     "route24": [("meadow", "g", None)],
     "route25": [("meadow", "g", None)],
-    # the sea routes: sand = water shallows (volcanic shore near Cinderfall), piers and causeways = sea
-    "route19": [("water", "sg", None), ("sea", "I", None)],
+    # the sea routes: sand = water shallows (volcanic shore near Cinderfall), open water = sea
+    # (the Aquaboard channels -- surf for sea families, FireRed's Routes 19-21)
+    "route19": [("water", "sg", None), ("sea", "W", None)],
     "route20": [("volcanic", "s", [(0, 0, 15, 19)]), ("sea", "s", [(90, 0, 119, 19)]), ("water", "s", None)],
-    "route21": [("volcanic", "s", [(0, 50, 23, 99)]), ("water", "s", None), ("sea", "I", None)],
+    "route21": [("volcanic", "s", [(0, 50, 23, 99)]), ("water", "s", None), ("sea", "W", None)],
     "seaglass": [("water", "P", None)],
     "route22": [("highland", "g", None)],
     # the Ascent (Victory Road pass): the upper floor = plateau, the climb below = highland
@@ -324,12 +325,17 @@ import kanto
 
 CAVE_PLACES += tuple(kanto.FRLG_CAVES)
 
+# The caves that sit in darkness until the Lumen ability widens the light (the Lumen Flare = FireRed's
+# HM05 Flash): Flash is required only in Rock Tunnel (data/maps requires_flash), so only the Hollowgate
+# floors - the Rock Tunnel analogs - stay dark.  Every other cave is lit, exactly like FireRed's.
+FLASH_CAVES = ("hollowgate", "hollowgate_b1f")
+
 for _t in towns.TOWNS:
     AREAS[_t.id] = Area(_t.id, _t.name, _t.ROWS, _t.signs, _t.npcs, _t.buildings, styled=True,
                         start=_t.start, ponds=_t.POND_REGIONS)
 for _k, _r in kanto.AREAS.items():
     AREAS[_k] = Area(_k, _r.name, _r.rows, _r.signs, _r.npcs, getattr(_r, "buildings", ()),
-                     start=_r.start, encounters=_r.encounters, dark=(_k in CAVE_PLACES))
+                     start=_r.start, encounters=_r.encounters, dark=(_k in FLASH_CAVES))
 for _k, _v in kanto.LINKS.items():
     LINKS.setdefault(_k, {}).update(_v)
 HEALERS_EXTRA = towns.HEALERS + kanto.HEALERS
@@ -519,7 +525,7 @@ def _reach(rows, w, h, start, solid, blocked=frozenset()):
     return seen
 
 
-ROUTE_LEGEND = "GFgPTurfhSlk" + "sW" + "Qijvz" + "RIVU" + "XnZoCtKdJ" + "BDe" + "Hw" + "^*" + "%&"
+ROUTE_LEGEND = "GFgPTurfhSlk" + "sW" + "Qijvz" + "RIVU" + "XnZoCtKdJ" + "BDe" + "Hw" + "^*" + "%&" + ";"
 
 # the field-obstacle glyphs and their abilities live in worldmap.CLEARABLE (the tile-legend home)
 CLEARABLE = wm.CLEARABLE
@@ -584,11 +590,13 @@ def validate():
         reach[a.id] = seen
         open_tiles = {(x, y) for y in range(a.h) for x in range(a.w) if a.rows[y][x] not in solid}
         gated = open_tiles - seen
-        has_key_tiles = any(c == FALLS_TILE or c in CLEARABLE for r in a.rows for c in r)
+        # FireRed's HM gates, mirrored by the field abilities: the Hydroclimb waterfall, the cleared
+        # saplings / cinder rocks, and the Aquaboard channels ('W' -- the sea routes' open water).
+        has_key_tiles = any(c == FALLS_TILE or c in CLEARABLE or c == "W" for r in a.rows for c in r)
         assert not gated or has_key_tiles, \
-            f"{a.id} has unreachable open tiles (no falls or clearable obstacles to gate them): {sorted(gated)}"
+            f"{a.id} has unreachable open tiles (no falls, clearable obstacles or surf water to gate them): {sorted(gated)}"
         if gated:
-            ability_solid = solid - {FALLS_TILE} - set(CLEARABLE)   # Hydroclimb + cleared saplings / rocks
+            ability_solid = solid - {FALLS_TILE} - set(CLEARABLE) - {"W"}
             ability_seen = set()
             for s in arrivals:
                 ability_seen |= _reach(a.rows, a.w, a.h, s, ability_solid)
@@ -597,7 +605,9 @@ def validate():
             for t in sorted(gated):
                 back = _reach(a.rows, a.w, a.h, t, ability_solid)
                 assert exits & back, f"{a.id} soft-lock (with the field abilities): no way back to an exit from {t}"
-        assert exits <= seen, f"{a.id}: an exit is not reachable: {sorted(exits - seen)}"
+        if exits - seen:
+            assert gated and exits <= reach_ab[a.id], \
+                f"{a.id}: an exit is not reachable on foot or behind a field gate: {sorted(exits - seen)}"
         for t in sorted(seen):
             assert exits & _reach(a.rows, a.w, a.h, t, solid), f"{a.id} soft-lock: no way back to an exit from {t}"
         ledges = [(x, y) for y in range(a.h) for x in range(a.w) if a.rows[y][x] == wm.LEDGE_DOWN]

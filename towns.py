@@ -306,146 +306,317 @@ def validate_town(t):
 # landmarks: the gym lots wait for the League's second season - Fern's Green Gym is the region's only gym).
 
 def _stonreach_build(g, gates):
-    g.rect(14, 12, 15, 24, "P")                    # main street (south gate)
-    g.rect(8, 12, 28, 13, "P")                     # quarry road (east gate)
-    g.rect(12, 15, 17, 18, "p")                    # plaza
-    g.g[16][14] = "q"                              # the well
-    # the gym stands north-centre like Pewter's (the old fenced lot is now the building's yard)
-    # the quarry: walled diggings north-east with an opening on the south side
+    # -- roads: a T-shaped main street (south gate -> plaza -> east gate) with a paved lane to every doorstep
+    g.rect(14, 13, 15, 24, "P")                    # main street: the south gate up to the plaza
+    g.rect(4, 12, 28, 13, "P")                     # quarry road: west lots to the east gate
+    g.rect(12, 15, 17, 18, "p")                    # the plaza
+    g.g[16][14] = "q"                              # the plaza well
+    g.rect(11, 6, 11, 12, "P")                     # gym lane
+    g.rect(19, 8, 19, 12, "P")                     # museum lane (the Cut tree stands beside it)
+    g.rect(26, 14, 26, 21, "P")                    # mart lane
+    g.rect(26, 8, 26, 11, "P")                     # quarry lane to the diggings' mouth
+    g.rect(6, 23, 26, 23, "P")                     # south service lane: both houses + the mart
+    # -- the fenced gym lot (Pewter's gym stands north-centre)
+    g.put(((8, 6), (9, 6), (10, 6), (12, 6), (13, 6)), "f", only="G")
+    g.put(((8, 3), (8, 4), (8, 5), (15, 3), (15, 4)), "f", only="G")
+    # -- the museum's hedged forecourt
+    g.put(((16, 8), (17, 8), (20, 8), (21, 8)), "H", only="G")
+    g.put(((16, 4), (16, 5), (16, 6), (16, 7), (22, 4), (22, 5), (22, 6), (22, 7)), "H", only="G")
+    # -- the quarry: walled diggings north-east with an opening on the south side
     g.rect(22, 2, 28, 7, "h")
     g.rect(23, 3, 27, 6, "G")
     g.rect(25, 7, 26, 7, "P")
     g.put(((24, 4), (26, 5)), "C", only="G")       # moon crystals dug out of the quarry
-    g.put(((23, 6), (10, 14), (19, 15), (18, 20), (9, 16)), "r", only="G")
-    g.put(((3, 14), (19, 18), (28, 16), (12, 20), (7, 13)), "T", only="G")
-    g.put(((4, 13), (18, 14), (13, 19), (27, 14)), "u", only="G")
-    g.put(((13, 14), (18, 15), (10, 18), (24, 21)), "b", only="G")
+    # -- greenery and dressing
+    g.put(((2, 2), (3, 3), (2, 5), (3, 16), (2, 18), (7, 8), (7, 9), (8, 19), (9, 20), (14, 8), (15, 8),
+           (18, 15), (18, 16), (28, 20), (29, 20), (10, 24), (19, 24), (12, 4)), "T", only="G")
+    g.put(((23, 6), (10, 14), (19, 15), (18, 20), (9, 16), (28, 8), (29, 8), (4, 10), (21, 12), (13, 24)), "r", only="G")
+    g.put(((4, 13), (18, 14), (13, 19), (27, 14), (8, 15), (16, 19), (24, 12)), "u", only="G")
+    g.put(((4, 11), (10, 11), (21, 11), (28, 11), (7, 14), (17, 14), (11, 18), (16, 21), (23, 22), (8, 22)), "F", only="G")
+    g.put(((13, 12), (16, 12), (24, 12), (13, 24), (16, 24), (12, 15), (17, 15), (12, 18), (17, 18)), "L", only="GPp")
+    g.put(((13, 15), (16, 15), (13, 17), (16, 17), (22, 21), (7, 22)), "b", only="Gp")
+    # a sapling beside the museum door (FireRed's Pewter cut tree - the Undercutter clears it)
+    g.g[8][18] = "%"
 
 
 def _tidebrook_build(g, gates):
+    # -- the river splits the town; the north-south street crosses it on two plank bridges,
+    # the east-west bridge road fords it on a stone culvert, and riverside walks line both banks
     g.rect(12, 6, 15, 11, "w")                     # the river, upper reach
     g.rect(12, 14, 15, 24, "w")                    # the river, lower reach
-    g.rect(14, 1, 15, 11, "P")                     # north street
-    g.rect(14, 14, 15, 24, "P")                    # south street
-    g.rect(1, 12, 28, 13, "P")                     # the bridge road (crosses at the river gap)
+    g.rect(14, 1, 15, 24, "P")                     # the north-south main street
     for y in list(range(6, 12)) + list(range(14, 25)):
         g.g[y][14] = g.g[y][15] = "R"              # plank bridges where the street crosses the water
-    g.rect(9, 16, 12, 19, "p")
-    g.g[17][10] = "q"
-    # the gym stands north-centre-east above the bridge road (Cerulean's south lot is river-bound here)
-    g.rect(20, 17, 24, 20, "w")                    # the mill pond
-    g.put(((3, 14), (7, 10), (17, 14), (27, 15), (19, 14), (6, 22)), "T", only="G")
-    g.put(((8, 15), (17, 10), (25, 15), (12, 20)), "u", only="G")
-    g.put(((11, 11), (16, 11), (8, 12), (20, 14)), "F", only="G")
-    g.put(((10, 15), (12, 18)), "b", only="G")
+    g.rect(1, 12, 28, 13, "P")                     # the bridge road (stone culvert over the gap)
+    # -- riverside walks on both banks
+    g.rect(11, 14, 11, 21, "P")                    # west bank walk
+    g.rect(16, 14, 16, 21, "P")                    # east bank walk
+    # -- lanes to every doorstep
+    g.rect(17, 8, 26, 8, "P")                      # the repair-nook lane
+    g.rect(17, 9, 17, 11, "P")                     # ...down to the bridge road
+    g.rect(26, 10, 26, 11, "P")                    # the mart lane
+    g.rect(4, 21, 10, 21, "P")                     # the Wheelworks' lane
+    g.rect(16, 22, 26, 22, "P")                    # the south lane (Brooke's house)
+    g.rect(25, 21, 25, 21, "P")
+    # -- the west-bank square with the old well
+    g.rect(5, 15, 10, 20, "p")
+    g.g[17][7] = "q"
+    # -- the mill pond (the gym looks over it)
+    g.rect(19, 16, 23, 20, "w")
+    # -- greenery and dressing
+    g.put(((2, 2), (3, 3), (2, 5), (7, 3), (8, 3), (20, 3), (28, 3), (28, 8), (18, 9), (2, 8), (2, 15),
+           (2, 23), (8, 24), (19, 24), (27, 24), (10, 9), (27, 16)), "T", only="G")
+    g.put(((4, 14), (9, 14), (18, 14), (27, 14), (17, 17), (27, 21), (5, 22), (12, 4), (26, 12)), "u", only="G")
+    g.put(((2, 11), (6, 11), (9, 11), (18, 11), (22, 11), (2, 14), (6, 21), (18, 22), (27, 11), (13, 15)), "F", only="G")
+    g.put(((13, 12), (16, 12), (13, 13), (16, 13), (14, 5), (15, 5), (14, 24), (15, 24), (5, 15), (10, 15),
+           (5, 20), (10, 20), (19, 8), (26, 8)), "L", only="GPp")
+    g.put(((6, 16), (9, 16), (6, 19), (9, 19), (17, 15), (20, 21), (26, 22), (2, 12)), "b", only="GpP")
+    # two saplings in the side lots (FireRed's Cerulean cut trees - the Undercutter clears them)
+    g.g[21][9] = "%"
+    g.g[22][16] = "%"
 
 
 def _aurum_build(g, gates):
-    g.rect(15, 1, 16, 26, "P")
-    g.rect(1, 13, 30, 14, "P")
+    # -- the two grand avenues cross at the trading plaza; a paved lane reaches every doorstep
+    g.rect(15, 1, 16, 26, "P")                     # the north-south grand avenue
+    g.rect(1, 13, 30, 14, "P")                     # the east-west grand avenue
     g.rect(11, 9, 20, 18, "p")                     # the grand plaza
-    g.g[13][15] = g.g[13][16] = "p"
-    g.g[12][15] = "q"                              # the plaza well
-    # the gym stands west of the plaza, like Saffron's gym lot
-    g.put(((10, 8), (21, 8), (10, 19), (21, 19)), "O", only="G")       # planters
-    g.put(((13, 10), (18, 17), (14, 19)), "b", only="G")
-    g.put(((9, 12), (22, 12), (9, 16), (22, 16)), "F", only="G")
-    g.put(((3, 10), (28, 10), (3, 18), (28, 18), (12, 3), (19, 3)), "T", only="G")
+    g.g[13][15] = "q"                              # the exchange well
+    g.rect(6, 8, 6, 12, "P")                       # the Trade Hall lane
+    g.rect(4, 12, 4, 12, "P")                      # the gym doorstep
+    g.rect(25, 8, 25, 12, "P")                     # the repair-nook lane
+    g.rect(16, 26, 25, 26, "P")                    # the south lane (the mart)
+    g.rect(5, 24, 15, 24, "P")                     # ...and the two cottages' walk
+    # -- hedge rows fronting the hall and gym lots
+    g.put(((2, 12), (3, 12), (5, 12), (7, 12), (8, 12), (2, 7), (3, 7), (7, 7), (8, 7)), "H", only="G")
+    # -- dressing: planters and benches on the plaza, lamps along the avenues, flowers on every kerb
+    g.put(((11, 9), (20, 9), (11, 18), (20, 18)), "O", only="Gp")
+    g.put(((13, 11), (18, 11), (13, 16), (18, 16), (14, 19), (17, 19)), "b", only="Gp")
+    g.put(((14, 10), (17, 10), (14, 17), (17, 17), (10, 13), (10, 14), (21, 13), (21, 14)), "F", only="Gp")
+    g.put(((14, 4), (15, 4), (16, 4), (17, 4), (14, 22), (15, 22), (16, 22), (17, 22),
+           (2, 13), (9, 13), (22, 13), (29, 13), (2, 14), (9, 14), (22, 14), (29, 14)), "L", only="GPp")
+    g.put(((4, 15), (9, 15), (22, 15), (27, 15), (12, 19), (19, 19), (4, 18), (27, 18)), "F", only="G")
+    g.put(((3, 2), (4, 2), (10, 4), (21, 4), (28, 2), (29, 2), (3, 26), (4, 26), (10, 26), (21, 26),
+           (28, 26), (29, 26), (2, 9), (29, 9), (12, 26), (19, 26)), "T", only="G")
+    g.put(((3, 15), (8, 8), (23, 8), (28, 12), (3, 21), (8, 21), (23, 21), (13, 2), (18, 2), (6, 18), (26, 5)), "u", only="G")
 
 
 def _emberport_build(g, gates):
+    # -- the harbour: the street runs from the north gate to the quay, the east road takes the
+    # Route 11 gate, a paved lane reaches every doorstep, and the quay promenade faces the ocean
     g.rect(0, 23, 29, 25, "W")                     # the harbour ocean
-    g.rect(14, 1, 15, 21, "P")                     # harbour street (north gate)
+    g.rect(14, 1, 15, 22, "P")                     # harbour street (north gate to the quay)
     g.rect(16, 12, 28, 13, "P")                    # east road (Route 11 gate)
-    g.rect(11, 14, 16, 17, "p")
-    g.g[15][13] = "q"
+    g.rect(11, 14, 16, 17, "p")                    # the plaza
+    g.g[15][13] = "q"                              # the plaza well
+    g.rect(5, 8, 5, 10, "P")                       # the repair-nook lane
+    g.rect(5, 11, 13, 11, "P")                     # ...running east to the street
+    g.rect(22, 10, 22, 11, "P")                    # the mart lane
+    g.rect(26, 8, 26, 11, "P")                     # the fan-club lane
+    g.rect(4, 18, 13, 18, "P")                     # the gym lane (the Cut bush guards its door)
+    g.rect(16, 14, 16, 19, "P")                    # the east lane, plaza down to the houses
+    g.rect(16, 19, 25, 19, "P")
     # the gym stands west like Vermilion's, its door blocked by a sapling (FireRed's Cut bush:
     # the survey captain on the pier hands over the Undercutter that clears it)
     g.g[17][4] = "%"
     g.rect(9, 20, 10, 25, "I")                     # the fishing pier, out into the ocean
     g.rect(26, 19, 27, 20, "J")                    # the lighthouse footprint (2x2)
-    g.put(((12, 21), (16, 21)), "d", only="s")     # mooring posts along the quay
-    g.put(((3, 20), (6, 16), (18, 20), (21, 16), (27, 16)), "Q", only="s")   # palms on the sand
-    g.put(((8, 16), (17, 20), (25, 21)), "j", only="s")
-    g.put(((4, 12), (19, 15), (12, 19)), "T", only="s")
-    g.put(((10, 15), (14, 18)), "b", only="s")
+    # -- dressing: mooring posts and benches along the quay, palms and driftwood on the sand
+    g.put(((2, 21), (7, 21), (12, 21), (17, 21), (22, 21), (24, 21)), "d", only="s")
+    g.put(((19, 22), (25, 22)), "b", only="s")
+    g.put(((1, 1), (6, 3), (11, 2), (19, 1), (28, 2), (8, 3), (19, 15), (28, 9), (6, 24 - 6),
+           (12, 16), (21, 24 - 8)), "Q", only="s")
+    g.put(((8, 16), (17, 20), (3, 12), (13, 22), (23, 3)), "j", only="s")
+    g.put(((4, 12), (19, 15), (12, 19), (2, 13), (28, 12)), "T", only="s")
+    g.put(((8, 5), (13, 5), (18, 8), (24, 12), (11, 19), (2, 17), (2, 10)), "u", only="s")
+    g.put(((19, 10), (24, 10), (12, 13), (6, 16), (18, 13)), "O", only="s")
+    # lamp posts lining the street, the plaza and the quay walk
+    g.put(((14, 3), (15, 3), (14, 9), (15, 9), (14, 16), (15, 16), (11, 14), (16, 14), (11, 17), (16, 17),
+           (17, 12), (22, 12)), "L", only="GPps")
 
 
 def _verdance_build(g, gates):
+    # -- the garden city: one long avenue, a formal walk north through the arches, and
+    # hedged flower parterres; a paved lane reaches every doorstep
     g.rect(1, 12, 28, 13, "P")                     # the avenue
     g.rect(14, 6, 15, 11, "P")                     # the garden walk
-    g.rect(12, 9, 17, 15, "p")
-    g.g[11][14] = "q"
-    # the gym stands west-centre like Celadon's
-    g.rect(4, 4, 10, 4, "H")                       # hedge parterres
+    g.rect(12, 9, 17, 15, "p")                     # the plaza
+    g.g[11][14] = "q"                              # the plaza well
+    g.rect(5, 10, 5, 11, "P")                      # the Grand Mart lane
+    g.rect(25, 8, 25, 11, "P")                     # the east cottage lane
+    g.rect(3, 19, 3, 22, "P")                      # the gym lane
+    g.rect(3, 22, 17, 22, "P")                     # the south garden lane
+    g.rect(12, 23, 12, 23, "P")                    # Cush's doorstep
+    g.rect(17, 23, 17, 23, "P")
+    g.rect(18, 14, 18, 20, "P")                    # the east lane down to the Game Corner
+    g.rect(18, 20, 26, 20, "P")
+    g.rect(26, 19, 26, 19, "P")
+    # -- hedge parterres with flower beds (the gym stands west like Celadon's)
+    g.rect(4, 4, 10, 4, "H")
     g.rect(18, 4, 24, 4, "H")
     g.put(((13, 6), (16, 6)), "K", only="G")       # garden arches flanking the walk
     g.rect(4, 6, 10, 7, "F")
     g.rect(18, 6, 24, 7, "F")
-    g.put(((3, 10), (26, 9), (26, 17), (11, 4), (17, 4), (9, 17)), "T", only="G")
-    g.put(((8, 10), (20, 10), (10, 16), (19, 15)), "u", only="G")
-    g.put(((13, 10), (16, 13)), "b", only="G")
+    g.put(((2, 14), (2, 16), (2, 18), (6, 15), (7, 15), (10, 18), (20, 16), (21, 16), (28, 15), (28, 17),
+           (8, 19), (20, 21), (28, 21), (2, 8), (11, 5), (18, 5)), "H", only="G")
+    # -- greenery and dressing
+    g.put(((2, 2), (3, 2), (11, 2), (12, 2), (22, 2), (27, 2), (28, 2), (2, 10), (11, 16), (22, 13),
+           (29, 9), (29, 19), (2, 24), (7, 24), (15, 24), (21, 24), (27, 24), (13, 17)), "T", only="G")
+    g.put(((8, 10), (20, 10), (10, 16), (19, 15), (6, 18), (15, 19), (24, 16), (9, 23), (20, 23)), "u", only="G")
+    g.put(((4, 16), (8, 16), (22, 18), (26, 16), (14, 16), (17, 16), (5, 23), (10, 23), (22, 22), (12, 11),
+           (17, 11), (2, 12), (28, 12)), "F", only="G")
+    g.put(((1, 12), (28, 12), (5, 12), (10, 12), (19, 12), (24, 12), (14, 4), (15, 4), (12, 15), (17, 15),
+           (13, 9), (16, 9), (3, 21), (26, 21)), "L", only="GPpH")
+    g.put(((13, 10), (16, 10), (13, 14), (16, 14), (6, 17), (24, 19)), "b", only="Gp")
+    # a sapling beside the gym door and one in the south-east lot
+    # (FireRed's Celadon cut trees - the Undercutter clears them)
+    g.g[19][5] = "%"
+    g.g[20][26] = "%"
 
 
 def _dusklight_build(g, gates):
-    g.rect(13, 1, 14, 22, "P")
-    g.rect(1, 11, 12, 12, "P")
-    g.rect(9, 14, 14, 17, "p")
+    # -- the dusk town: a lantern-lined main street from the north gate to the south gate, a
+    # lantern-lit east wing for the tower and mart, and a memorial square with the old monuments
+    g.rect(13, 1, 14, 22, "P")                     # the main street
+    g.rect(1, 11, 24, 12, "P")                     # the west-east street (to the tower and mart wings)
+    g.rect(9, 14, 14, 17, "p")                     # the memorial square
     g.g[15][11] = "q"
-    g.put(((7, 10), (19, 10), (8, 19), (20, 15), (11, 10), (16, 16)), "Z", only="G")   # the old monuments
-    g.put(((3, 10), (3, 15), (10, 12), (17, 13), (6, 21), (21, 20)), "T", only="G")
-    g.put(((5, 13), (22, 13), (12, 19)), "u", only="G")
+    g.rect(5, 8, 5, 10, "P")                       # the repair-nook lane
+    g.rect(17, 10, 17, 10, "P")                    # the tower doorstep
+    g.rect(21, 10, 21, 10, "P")                    # the mart doorstep
+    g.rect(14, 22, 21, 22, "P")                    # the south lane (Mr. Fuji's cottage)
+    g.rect(4, 22, 13, 22, "P")                     # ...and the west cottage walk
+    # -- the memorial garden: paired monuments flanking the square, hedge rows behind
+    g.put(((10, 15), (13, 15)), "Z", only="Gp")
+    g.put(((8, 10), (9, 10), (18, 10), (19, 10), (8, 18), (9, 18), (16, 15), (17, 16)), "Z", only="G")
+    g.put(((2, 13), (3, 13), (7, 13), (11, 13), (16, 13), (17, 13), (2, 9), (6, 9), (10, 9), (22, 9),
+           (2, 18), (8, 21), (16, 18), (26, 13)), "H", only="G")
+    # -- greenery and dressing
+    g.put(((2, 2), (3, 2), (10, 2), (11, 2), (19, 2), (25, 2), (26, 2), (2, 15), (2, 20), (26, 18),
+           (26, 21), (10, 21), (6, 17), (24, 15), (11, 19)), "T", only="G")
+    g.put(((5, 13), (22, 13), (12, 19), (4, 9), (23, 9), (7, 20), (18, 21)), "u", only="G")
+    g.put(((6, 8), (10, 8), (18, 8), (22, 8), (3, 12), (6, 12), (10, 12), (16, 12), (20, 12), (24, 12),
+           (2, 11), (9, 14), (14, 14), (9, 17), (14, 17), (13, 21), (21, 12)), "L", only="GPpH")
+    g.put(((9, 16), (12, 16), (10, 14), (13, 14)), "F", only="Gp")
     g.put(((10, 16), (13, 13)), "b", only="G")
 
 
 def _vespera_build(g, gates):
-    g.rect(14, 1, 15, 24, "P")
-    g.rect(1, 12, 13, 13, "P")
-    g.rect(11, 9, 16, 14, "p")
-    g.g[11][13] = "q"
-    # the gym stands centre-south, like Fuchsia's
-    g.rect(4, 4, 9, 4, "H")                        # hedge walks
+    # -- the hedge town: the main street runs gate to gate, the cross street takes the west gate,
+    # and hedged garden quadrants with flower parterres fill the lots; a lane reaches every doorstep
+    g.rect(14, 1, 15, 24, "P")                     # the main street (north gate to the south gate)
+    g.rect(1, 12, 13, 13, "P")                     # the west street
+    g.rect(11, 9, 16, 14, "p")                     # the plaza
+    g.g[11][13] = "q"                              # the plaza well
+    g.rect(6, 8, 6, 11, "P")                       # the repair-nook lane
+    g.rect(18, 6, 18, 8, "P")                      # the Safari Gate lane
+    g.rect(15, 8, 18, 8, "P")
+    g.rect(11, 22, 11, 22, "P")                    # the gym doorstep
+    g.rect(11, 22, 14, 22, "P")
+    g.rect(15, 23, 22, 23, "P")                    # the mart lane
+    g.rect(22, 22, 22, 22, "P")
+    g.rect(5, 21, 5, 21, "P")                      # the warden's doorstep
+    g.rect(5, 21, 13, 21, "P")
+    # -- the hedged quadrants (Fuchsia's hedge walks) with arch gaps at every lane
+    g.rect(4, 4, 9, 4, "H")
     g.rect(18, 4, 24, 4, "H")
-    g.rect(4, 16, 8, 16, "H")
+    g.rect(2, 8, 5, 8, "H")
+    g.rect(8, 8, 9, 8, "H")
+    g.rect(11, 8, 12, 8, "H")
+    g.rect(19, 8, 24, 8, "H")
+    g.rect(2, 16, 8, 16, "H")
     g.rect(19, 16, 24, 16, "H")
     g.put(((9, 8), (21, 8), (6, 14), (21, 14)), "K", only="G")   # arches at the hedge gaps
-    g.put(((3, 8), (26, 8), (3, 19), (26, 19), (11, 3), (17, 3)), "T", only="G")
-    g.put(((10, 10), (17, 15), (12, 17)), "F", only="G")
-    g.put(((13, 12), (16, 10)), "b", only="G")
+    g.put(((2, 5), (2, 6), (2, 7), (26, 5), (26, 6), (26, 7), (2, 17), (2, 18), (2, 19),
+           (26, 17), (26, 18), (26, 19)), "H", only="G")
+    # -- flower parterres inside the quadrants
+    g.put(((2, 6), (7, 6), (8, 6), (19, 6), (24, 6), (2, 18), (7, 18), (20, 18), (24, 18),
+           (10, 10), (17, 10), (10, 14), (17, 14), (16, 16), (16, 18)), "F", only="G")
+    # -- greenery and dressing
+    g.put(((2, 1), (3, 1), (10, 1), (17, 1), (25, 1), (26, 1), (5, 14), (8, 14), (2, 22), (7, 22),
+           (25, 24), (12, 17), (27, 11), (6, 24), (18, 24)), "T", only="G")
+    g.put(((8, 10), (12, 8), (17, 8), (3, 14), (26, 14), (8, 22), (19, 22), (13, 16), (6, 11)), "u", only="G")
+    g.put(((14, 3), (15, 3), (14, 10), (15, 10), (14, 17), (15, 17), (12, 12), (2, 12), (9, 12),
+           (12, 21), (18, 21), (24, 21), (16, 7), (18, 12)), "L", only="GPpH")
+    g.put(((12, 9), (16, 9), (12, 13), (16, 13), (10, 16), (20, 16)), "b", only="Gp")
+    # four saplings ringing the hedge lot (FireRed's Fuchsia cut trees - the Undercutter clears them)
+    g.g[15][7] = "%"
+    g.g[15][22] = "%"
+    g.g[20][8] = "%"
+    g.g[20][17] = "%"
 
 
 def _cinderfall_build(g, gates):
+    # -- the volcanic island: one pier road between the two sea inlets, boulevards north to the
+    # lava fields, a crater plaza, and a paved lane to every doorstep
     g.rect(0, 22, 29, 25, "W")                     # the southern ocean
     g.rect(0, 10, 2, 15, "W")                      # the western inlet (Route 21 pier)
     g.rect(27, 10, 29, 15, "W")                    # the eastern inlet (Route 20 pier)
     g.rect(0, 12, 5, 13, "I")                      # piers out to both map edges
     g.rect(24, 12, 29, 13, "I")
     g.rect(6, 12, 23, 13, "P")                     # the island road
-    g.rect(11, 15, 16, 18, "p")
-    # the gym stands south like Cinnabar's
-    g.rect(8, 4, 12, 6, "o")                       # the lava fields
-    g.rect(17, 5, 20, 7, "o")
-    g.put(((7, 7), (13, 5), (16, 8), (21, 4), (9, 16), (20, 16), (24, 17), (5, 16)), "n", only="V")
-    g.put(((3, 12), (10, 12), (14, 16)), "b", only="V")
+    g.rect(11, 15, 16, 18, "p")                    # the crater plaza
+    g.rect(9, 4, 9, 11, "P")                       # the west boulevard (past the lab and mart)
+    g.rect(18, 4, 18, 11, "P")                     # the east boulevard (between mart and Cush)
+    g.rect(6, 10, 6, 11, "P")                      # the lab lane
+    g.rect(15, 10, 15, 11, "P")                    # the mart lane
+    g.rect(22, 8, 22, 11, "P")                     # the repair-nook lane
+    g.rect(6, 21, 25, 21, "P")                     # the south lane (mansion, gym, cottage)
+    g.rect(19, 19, 19, 20, "P")                    # the gym lane
+    g.rect(11, 19, 11, 20, "P")                    # the mansion lane off the plaza
+    g.rect(25, 20, 25, 20, "P")
+    # the lava fields north of the boulevards
+    g.rect(10, 4, 12, 6, "o")
+    g.rect(15, 5, 17, 7, "o")
+    g.rect(19, 4, 21, 5, "o")
+    # -- dressing: cinder rocks, hardy trees, benches on the plaza and quay
+    g.put(((7, 7), (13, 5), (16, 8), (21, 4), (9, 16), (20, 16), (24, 17), (5, 16), (4, 3), (11, 8),
+           (17, 9), (23, 4), (2, 16), (26, 16), (8, 20), (13, 20), (22, 20), (27, 21)), "n", only="V")
+    g.put(((3, 4), (3, 8), (11, 2), (14, 2), (18, 2), (26, 4), (26, 8), (3, 18), (9, 21 - 1), (22, 15 - 1),
+           (28, 17), (12, 20), (17, 20)), "T", only="V")
+    g.put(((5, 12), (9, 14), (18, 14), (23, 12), (12, 18), (20, 20), (4, 20), (27, 14)), "u", only="V")
+    g.put(((7, 11), (10, 11), (14, 11), (18, 11), (22, 11), (6, 14), (11, 16), (16, 16), (12, 14), (15, 14)), "L", only="GPpV")
+    g.put(((12, 16), (15, 16), (12, 17), (15, 17), (3, 12), (10, 12), (14, 16)), "b", only="Vp")
 
 
 def _plateau_build(g, gates):
+    # -- the League: a grand climb, a ceremonial plaza, and a formal hedged approach to the Hall
     g.rect(14, 16, 15, 24, "P")                    # the climb from Ascent Road
     g.rect(10, 10, 19, 15, "p")                    # the League plaza
-    g.rect(6, 12, 23, 13, "P")
+    g.rect(6, 12, 23, 13, "P")                     # the cross road
     g.rect(2, 2, 27, 2, "h")                       # the crater rim
-    g.put(((6, 10), (23, 10)), "O", only="G")      # planters by the plaza
-    g.put(((12, 14), (17, 12)), "b", only="G")
-    g.put(((4, 6), (26, 6), (4, 22), (26, 22), (12, 17), (17, 17)), "T", only="G")
-    g.put(((5, 14), (24, 15)), "F", only="G")
+    g.rect(9, 9, 9, 11, "P")                       # the formal Hall approach
+    g.rect(11, 21, 11, 22, "P")                    # the repair-nook lane
+    g.rect(11, 22, 14, 22, "P")
+    g.rect(15, 23, 19, 23, "P")                    # the mart lane
+    g.rect(19, 22, 19, 22, "P")
+    # -- the hedged approach: planters and hedges flanking the Hall walk
+    g.put(((7, 9), (8, 9), (10, 9), (11, 9), (6, 10), (7, 10), (12, 10), (23, 10)), "H", only="G")
+    g.put(((8, 11), (11, 11)), "O", only="Gp")
+    # -- dressing
+    g.put(((12, 14), (17, 12), (12, 11), (17, 14), (6, 14), (23, 14)), "b", only="Gp")
+    g.put(((11, 12), (18, 12), (11, 14), (18, 14), (10, 16), (19, 16), (4, 14), (25, 14), (14, 17),
+           (15, 17), (6, 19), (23, 19), (10, 22), (19, 21)), "F", only="Gp")
+    g.put(((12, 18), (17, 18), (6, 11), (23, 11), (13, 19), (16, 19)), "L", only="GPp")
+    g.put(((4, 6), (5, 6), (26, 6), (25, 6), (4, 22), (5, 22), (26, 22), (25, 22), (12, 17), (17, 17),
+           (3, 10), (3, 16), (26, 10), (26, 16), (9, 19), (20, 19)), "T", only="G")
+    g.put(((7, 15), (22, 15), (12, 20), (17, 20), (4, 10), (25, 10)), "u", only="G")
+    g.put(((6, 10), (23, 10), (8, 13), (21, 13)), "O", only="Gp")
 
 
 def _cabin_build(g, gates):
+    # -- the tinker's refuge: one garden path from Route 25 with branches to both yards
     g.rect(10, 4, 11, 16, "P")                     # the path from Route 25
+    g.rect(6, 7, 11, 7, "P")                       # the windmill's garden walk
+    g.rect(11, 8, 15, 8, "P")                      # the cottage's garden walk
     g.put(((4, 9), (5, 9), (7, 9), (8, 9), (13, 9), (14, 9), (16, 9), (17, 9)), "f", only="G")   # yard fences
-    g.put(((3, 3), (18, 3), (3, 13), (18, 13), (8, 12), (14, 12)), "T", only="G")
-    g.put(((13, 6), (8, 8), (16, 10)), "u", only="G")
-    g.put(((9, 6), (12, 10)), "F", only="G")
+    g.put(((4, 5), (4, 6), (5, 6), (8, 6), (17, 5), (17, 6), (16, 6), (12, 6)), "f", only="G")
+    g.put(((3, 3), (18, 3), (8, 12), (14, 12), (2, 8), (19, 8), (15, 15)), "T", only="G")
+    g.put(((13, 6), (8, 8), (16, 10), (3, 10), (8, 15), (12, 13), (5, 12), (2, 13)), "u", only="G")
+    g.put(((9, 6), (12, 10), (9, 10), (12, 11), (4, 12), (17, 12), (9, 13), (12, 15)), "F", only="G")
+    g.rect(3, 13, 6, 15, "w")                      # a little duck pond by the windmill yard
+    g.put(((9, 12), (13, 10)), "b", only="G")
+    g.put(((9, 9), (12, 9)), "L", only="GP")
 
 
 def _gate_guard(name, lines, service=None, **kw):
@@ -648,7 +819,7 @@ TOWNS = [
           _npc("emberport-harbour", 13, 12, "#8fae6f", "#4a5a34", "Harbourmaster Gale", [
               "Gale: Emberport moves half the region's freight, {name}.",
               "Gale: All of it by road now. The north gate stays busy."]),
-          _npc("emberport-clubscout", 20, 10, "#d6478f", "#5a3a4a", "Club Scout Pella", [
+          _npc("emberport-clubscout", 21, 10, "#d6478f", "#5a3a4a", "Club Scout Pella", [
               "Pella: The Scimon Club rates every trainer in the harbour - twice, if you ask nicely.",
               "Pella: My scanner pings the ones you've already beaten. They live for a rematch."],
               gives="vsseeker",
@@ -732,7 +903,7 @@ TOWNS = [
                  _npc("dusklight-lantern", 6, 6, "#7f9ec9", "#3f4a5a", "Lantern", [
                      "Lantern: I light the monuments every evening.",
                      "Lantern: For who? For what? Tradition, {name}. Tradition."]))],
-         [_npc("dusklight-visitor", 16, 12, "#d98aa6", "#6a3a4a", "Visitor Moth", [
+         [_npc("dusklight-visitor", 18, 12, "#d98aa6", "#6a3a4a", "Visitor Moth", [
               "Moth: I came for the monuments and stayed for the quiet.",
               "Moth: South road runs down to Route 12 and the long coast."])],
          {(12, 13): ["Signpost: Dusklight Town.", "North: Route 10 - Hollowgate Tunnel road.",
@@ -832,7 +1003,7 @@ TOWNS = [
          [_npc("cinderfall-pier", 10, 12, "#7f9ec9", "#3f4a5a", "Pier Keeper Ember", [
               "Ember: West pier runs to Route 21 and the mainland; east pier to Route 20 and the isles.",
               "Ember: The planks stay warm. Volcanic, not broken. Probably."]),
-          _npc("cinderfall-geologist", 14, 16, "#8e5bb0", "#3a2a4a", "Geologist Flux", [
+          _npc("cinderfall-geologist", 14, 14, "#8e5bb0", "#3a2a4a", "Geologist Flux", [
               "Flux: The island grows a hand-span a year!",
               "Flux: The mart complains. I celebrate."])],
          {(23, 17): ["Signpost: Cinderfall Gym - Prof. Calder's ring, south of the avenue. Beat his coaches to climb it."],

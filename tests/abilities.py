@@ -336,9 +336,9 @@ st2.add_item("wardens_drillbit", 1)
 assert abilities.gate_met(st2, "item:wardens_drillbit")
 print("OK strict FireRed order:", " -> ".join(order))
 
-# ---- 17. field obstacles: saplings and cinder rocks ---------------------------------------------------------------
+# ---- 17. field obstacles: saplings, cinder rocks and rubble ---------------------------------------------------------
 from routes import CLEARABLE
-assert CLEARABLE == {"%": "undercutter", "&": "shatterer"}
+assert CLEARABLE == {"%": "undercutter", "&": "shatterer", ";": "excavator"}
 # the glyphs exist where they should and validate() proved every pocket reachable + soft-lock free
 assert any(c == "%" for r in next(a for a in AREAS.values() if a.id == "emberport").rows for c in r)
 route20 = next(a for a in AREAS.values() if a.id == "route20")

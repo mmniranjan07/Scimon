@@ -30,7 +30,8 @@ missing = set(kanto.FRLG_CAVES) - seen
 assert not missing, f"unreachable FRLG floors: {sorted(missing)}"
 for area_id, meta in kanto.FRLG_CAVES.items():
     a = routes.AREAS[area_id]
-    assert a.dark, f"{area_id} is not a dark cave place"
+    # FireRed's Flash gate: only the Rock Tunnel floors (hollowgate) sit in darkness
+    assert a.dark == (area_id == "hollowgate_b1f"), f"{area_id} darkness is not FireRed's requires_flash"
     assert area_id in routes.CAVE_PLACES and area_id in routes.PLACE_AREAS, area_id
     zones = routes.ENCOUNTER_ZONES.get(area_id)
     assert zones and zones[0]["wild_enabled"], f"{area_id} has no wild zone"
